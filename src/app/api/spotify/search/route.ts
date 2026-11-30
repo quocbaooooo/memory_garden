@@ -60,7 +60,7 @@ export async function GET(req: Request) {
 
     const token = await getSpotifyToken();
     const res = await fetch(
-      `https://api.spotify.com/v1/search?type=track&limit=8&q=${encodeURIComponent(q)}`,
+      `https://api.spotify.com/v1/search?type=track&market=VN&limit=8&q=${encodeURIComponent(q)}`,
       {
         headers: { Authorization: `Bearer ${token}` },
       }
@@ -97,7 +97,7 @@ export async function GET(req: Request) {
       return NextResponse.json(
         {
           error:
-            "Chưa cấu hình SPOTIFY_CLIENT_ID / SPOTIFY_CLIENT_SECRET trong .env.local.",
+            "Tìm bằng tên chưa khả dụng. Bạn có thể chuyển sang Dán link Spotify.",
         },
         { status: 503 }
       );

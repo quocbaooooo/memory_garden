@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Be_Vietnam_Pro, Playfair_Display } from "next/font/google";
 import "./globals.css";
-import { Navbar } from "@/components/Navbar";
+import { GardenSidebar, Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { auth } from "@/lib/auth";
 
@@ -29,15 +29,23 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const session = await auth();
+  const user = session?.user;
 
   return (
-    <html lang="vi">
+    <html lang="vi" suppressHydrationWarning>
       <body
+        suppressHydrationWarning
         className={`${beVietnamPro.variable} ${playfairDisplay.variable} antialiased min-h-screen flex flex-col bg-surface text-on-surface`}
       >
-        <Navbar user={session?.user ?? null} />
-        <main className="flex-1 pt-16">{children}</main>
-        <Footer />
+        <div id="dau-trang" className="flex flex-1">
+          {user ? <GardenSidebar user={user} /> : <Navbar />}
+          <div className="flex min-w-0 flex-1 flex-col">
+            <main className={user ? "flex-1 pt-16 md:pt-0" : "flex-1 pt-16"}>
+              {children}
+            </main>
+            <Footer signedIn={Boolean(user)} />
+          </div>
+        </div>
       </body>
     </html>
   );

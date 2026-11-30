@@ -154,7 +154,7 @@ export default async function HomePage() {
                   Gắn nhạc & phim
                 </h3>
                 <p className="text-on-surface-variant text-sm leading-relaxed">
-                  Đính kèm bài hát Spotify hoặc bộ phim TMDB gắn liền với ngày
+                  Đính kèm bài hát Spotify hoặc bộ phim Nguồn C gắn liền với ngày
                   hôm ấy để âm thanh và cảm xúc luôn vẹn nguyên.
                 </p>
               </div>
@@ -305,7 +305,7 @@ export default async function HomePage() {
                   </li>
                   <li className="flex items-center gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
-                    <span>Gắn nhạc Spotify & phim TMDB</span>
+                    <span>Gắn nhạc Spotify & phim Nguồn C</span>
                   </li>
                 </ul>
               </div>

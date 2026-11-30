@@ -3,40 +3,209 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { Flower2, LogOut, Menu, Plus, User, X } from "lucide-react";
-import { useState } from "react";
+import {
+  CalendarDays,
+  Compass,
+  Flower2,
+  LogOut,
+  Menu,
+  MessageCircle,
+  Plus,
+  Sprout,
+  Tags,
+  User,
+  X,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
-interface NavbarProps {
-  user: {
-    id?: string;
-    name?: string | null;
-    email?: string | null;
-    image?: string | null;
-  } | null;
+interface NavigationUser {
+  name?: string | null;
+  email?: string | null;
+  image?: string | null;
 }
 
 const NAV_LINKS = [
-  { href: "/garden", label: "Vườn của tôi" },
-  { href: "/explore", label: "Khám phá" },
-  { href: "/timeline", label: "Ngày này năm xưa" },
-  { href: "/pricing", label: "Bảng giá" },
+  { href: "/garden", label: "Vườn của tôi", icon: Sprout },
+  { href: "/explore", label: "Khám phá", icon: Compass },
+  { href: "/timeline", label: "Ngày này năm xưa", icon: CalendarDays },
+  { href: "/pricing", label: "Bảng giá", icon: Tags },
 ];
 
-export function Navbar({ user }: NavbarProps) {
+const SIDEBAR_LINKS = [
+  ...NAV_LINKS.slice(0, 2),
+  { href: "/discussions", label: "Thảo luận", icon: MessageCircle },
+  ...NAV_LINKS.slice(2),
+];
+
+function BrandLink({ onClick }: { onClick?: () => void }) {
+  return (
+    <Link href="/" onClick={onClick} className="flex shrink-0 items-center gap-2">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-fixed text-primary">
+        <Flower2 aria-hidden="true" className="size-5" />
+      </span>
+      <span className="whitespace-nowrap font-display text-xl font-semibold tracking-tight text-on-surface">
+        Memory Garden
+      </span>
+    </Link>
+  );
+}
+
+function SidebarContent({
+  user,
+  onClose,
+}: {
+  user: NavigationUser;
+  onClose?: () => void;
+}) {
+  const pathname = usePathname();
+  const name = user.name || user.email || "Tài khoản";
+
+  return (
+    <div className="flex min-h-full flex-col p-4">
+      <div className="flex items-center justify-between gap-2 px-1 py-2">
+        <BrandLink onClick={onClose} />
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng menu"
+            className="rounded-lg p-2 text-on-surface-variant hover:bg-surface-container"
+          >
+            <X aria-hidden="true" className="size-5" />
+          </button>
+        )}
+      </div>
+
+      <nav aria-label="Điều hướng chính" className="mt-6 flex flex-col gap-1.5">
+        {SIDEBAR_LINKS.map(({ href, label, icon: Icon }) => {
+          const active = pathname === href || pathname.startsWith(`${href}/`);
+
+          return (
+            <Link
+              key={href}
+              href={href}
+              onClick={onClose}
+              aria-current={active ? "page" : undefined}
+              className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
+                active
+                  ? "bg-primary-fixed/65 text-on-primary-fixed-variant"
+                  : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
+              }`}
+            >
+              <Icon aria-hidden="true" className="size-5 shrink-0" />
+              {label}
+            </Link>
+          );
+        })}
+
+        <Link
+          href="/memories/new"
+          onClick={onClose}
+          aria-current={pathname === "/memories/new" ? "page" : undefined}
+          className="mt-4 flex min-h-11 items-center gap-3 rounded-xl bg-primary px-3 py-2 text-sm font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary-container aria-[current=page]:bg-on-primary-fixed-variant"
+        >
+          <Plus aria-hidden="true" className="size-5 shrink-0" />
+          Gieo hạt mới
+        </Link>
+      </nav>
+
+      <div className="mt-auto pt-8">
+        <div className="flex items-center gap-2.5 border-t border-outline-variant/45 px-2 pt-4">
+          <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-fixed text-on-primary-fixed-variant">
+            {user.image ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={user.image} alt="" className="size-full object-cover" />
+            ) : (
+              <User aria-hidden="true" className="size-4" />
+            )}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-on-surface" title={name}>
+              {name}
+            </p>
+            {user.name && user.email && (
+              <p className="truncate text-xs text-on-surface-variant" title={user.email}>
+                {user.email}
+              </p>
+            )}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => signOut({ callbackUrl: "/" })}
+          className="mt-2 flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-on-surface-variant transition-colors hover:bg-error-container/50 hover:text-error"
+        >
+          <LogOut aria-hidden="true" className="size-4 shrink-0" />
+          Đăng xuất
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function GardenSidebar({ user }: { user: NavigationUser }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 48rem)");
+
+    function closeOnDesktop(event: MediaQueryListEvent) {
+      if (event.matches) dialogRef.current?.close();
+    }
+
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, []);
+
+  return (
+    <>
+      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 self-start overflow-y-auto border-r border-outline-variant/40 bg-surface-container-low md:block xl:w-60">
+        <SidebarContent user={user} />
+      </aside>
+
+      <header className="fixed inset-x-0 top-0 z-50 flex h-16 items-center gap-3 border-b border-outline-variant/40 bg-surface/90 px-4 backdrop-blur-xl md:hidden">
+        <button
+          type="button"
+          aria-label="Mở menu"
+          aria-controls="garden-mobile-menu"
+          aria-expanded={mobileOpen}
+          aria-haspopup="dialog"
+          onClick={() => {
+            dialogRef.current?.showModal();
+            setMobileOpen(true);
+          }}
+          className="rounded-lg p-2 text-on-surface hover:bg-surface-container-low"
+        >
+          <Menu aria-hidden="true" className="size-5" />
+        </button>
+        <BrandLink />
+      </header>
+
+      <dialog
+        id="garden-mobile-menu"
+        ref={dialogRef}
+        aria-label="Menu Memory Garden"
+        onClose={() => setMobileOpen(false)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+        className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-72 max-w-[85vw] overflow-y-auto overscroll-contain border-r border-outline-variant/40 bg-surface-container-low p-0 text-on-surface shadow-xl backdrop:bg-on-surface/35 md:hidden"
+      >
+        <SidebarContent user={user} onClose={() => dialogRef.current?.close()} />
+      </dialog>
+    </>
+  );
+}
+
+export function Navbar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
     <header className="fixed top-0 w-full z-50 bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(45,42,38,0.05)]">
       <div className="h-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 flex items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-2 shrink-0">
-          <span className="w-9 h-9 rounded-xl bg-primary-fixed flex items-center justify-center text-primary">
-            <Flower2 className="w-5 h-5" />
-          </span>
-          <span className="font-display text-xl font-semibold text-on-surface tracking-tight">
-            Memory Garden
-          </span>
-        </Link>
+        <BrandLink />
 
         <nav className="hidden md:flex items-center gap-6">
           {NAV_LINKS.map((link) => {
@@ -46,6 +215,7 @@ export function Navbar({ user }: NavbarProps) {
               <Link
                 key={link.href}
                 href={link.href}
+                aria-current={active ? "page" : undefined}
                 className={`text-sm font-semibold px-3 py-1.5 rounded-lg transition-colors ${
                   active
                     ? "bg-primary-container text-on-primary-container"
@@ -59,57 +229,18 @@ export function Navbar({ user }: NavbarProps) {
         </nav>
 
         <div className="flex items-center gap-2.5">
-          {user ? (
-            <>
-              <Link
-                href="/memories/new"
-                className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold bg-primary text-on-primary hover:bg-primary-container transition-colors shadow-[0_4px_14px_rgba(45,42,38,0.08)]"
-              >
-                <Plus className="w-4 h-4" />
-                Gieo hạt mới
-              </Link>
-              <div className="hidden sm:flex items-center gap-2 pl-2">
-                <div className="w-8 h-8 rounded-full bg-primary-fixed text-on-primary-fixed flex items-center justify-center text-xs font-bold overflow-hidden">
-                  {user.image ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={user.image}
-                      alt={user.name ?? "Avatar"}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <User className="w-4 h-4" />
-                  )}
-                </div>
-                <span className="text-sm font-medium text-on-surface max-w-[110px] truncate">
-                  {user.name ?? user.email}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => signOut({ callbackUrl: "/" })}
-                  title="Đăng xuất"
-                  className="p-1.5 rounded-lg text-on-surface-variant hover:text-error hover:bg-error-container/50 transition-colors"
-                >
-                  <LogOut className="w-4 h-4" />
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <Link
-                href="/login"
-                className="hidden sm:inline-flex items-center justify-center px-4 py-2 rounded-lg text-sm font-semibold text-on-surface bg-surface-container-low hover:bg-surface-container-high transition-colors"
-              >
-                Đăng nhập
-              </Link>
-              <Link
-                href="/register"
-                className="inline-flex items-center justify-center px-4 py-2 rounded-lg text-sm font-semibold bg-primary text-on-primary hover:bg-primary-container transition-colors shadow-[0_4px_14px_rgba(45,42,38,0.08)]"
-              >
-                Trồng ký ức đầu tiên
-              </Link>
-            </>
-          )}
+          <Link
+            href="/login"
+            className="hidden sm:inline-flex items-center justify-center px-4 py-2 rounded-lg text-sm font-semibold text-on-surface bg-surface-container-low hover:bg-surface-container-high transition-colors"
+          >
+            Đăng nhập
+          </Link>
+          <Link
+            href="/register"
+            className="inline-flex items-center justify-center px-4 py-2 rounded-lg text-sm font-semibold bg-primary text-on-primary hover:bg-primary-container transition-colors shadow-[0_4px_14px_rgba(45,42,38,0.08)]"
+          >
+            Trồng ký ức đầu tiên
+          </Link>
 
           <button
             type="button"
@@ -134,32 +265,13 @@ export function Navbar({ user }: NavbarProps) {
               {link.label}
             </Link>
           ))}
-          {user ? (
-            <>
-              <Link
-                href="/memories/new"
-                onClick={() => setMobileOpen(false)}
-                className="px-3 py-2 rounded-lg text-sm font-semibold bg-primary text-on-primary text-center"
-              >
-                + Gieo hạt ký ức mới
-              </Link>
-              <button
-                type="button"
-                onClick={() => signOut({ callbackUrl: "/" })}
-                className="px-3 py-2 rounded-lg text-sm font-semibold text-error text-left hover:bg-error-container/40"
-              >
-                Đăng xuất ({user.name ?? user.email})
-              </button>
-            </>
-          ) : (
-            <Link
-              href="/login"
-              onClick={() => setMobileOpen(false)}
-              className="px-3 py-2 rounded-lg text-sm font-semibold bg-surface-container-low text-on-surface text-center"
-            >
-              Đăng nhập
-            </Link>
-          )}
+          <Link
+            href="/login"
+            onClick={() => setMobileOpen(false)}
+            className="px-3 py-2 rounded-lg text-sm font-semibold bg-surface-container-low text-on-surface text-center"
+          >
+            Đăng nhập
+          </Link>
         </div>
       )}
     </header>

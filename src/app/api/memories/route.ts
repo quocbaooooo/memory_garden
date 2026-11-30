@@ -139,7 +139,8 @@ export async function POST(req: Request) {
         coverUrl?: string;
       }>;
       films?: Array<{
-        tmdbId: string;
+        filmId?: string;
+        tmdbId?: string;
         title: string;
         posterUrl?: string;
         year?: number;
@@ -160,6 +161,14 @@ export async function POST(req: Request) {
         },
         { status: 400 }
       );
+    }
+
+    const films = (body.films ?? []).map((film) => {
+      const id = film.filmId ?? film.tmdbId;
+      return { ...film, storedId: typeof id === "string" ? id.trim() : "" };
+    });
+    if (films.some(({ storedId }) => !storedId)) {
+      return NextResponse.json({ error: "Phim đính kèm thiếu mã định danh." }, { status: 400 });
     }
 
     const mediaList = body.media ?? [];
@@ -231,10 +240,11 @@ export async function POST(req: Request) {
               })),
             }
           : undefined,
-        films: body.films?.length
+        films: films.length
           ? {
-              create: body.films.map((f) => ({
-                tmdbId: f.tmdbId,
+              create: films.map((f) => ({
+                // The existing column also holds namespaced IDs from Nguồn C.
+                tmdbId: f.storedId,
                 title: f.title,
                 posterUrl: f.posterUrl ?? null,
                 year: f.year ?? null,

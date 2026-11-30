@@ -14,10 +14,7 @@ export default async function GardenPage() {
     redirect("/login");
   }
 
-  await ensureUserDefaultGarden(userId);
-
-  const [gardens, memories, usage] = await Promise.all([
-    prisma.garden.findMany({
+  const readGardens = () => prisma.garden.findMany({
       where: {
         OR: [{ userId }, { members: { some: { userId } } }],
       },
@@ -43,7 +40,10 @@ export default async function GardenPage() {
           },
         },
       },
-    }),
+    });
+
+  const [initialGardens, memories, initialUsage] = await Promise.all([
+    readGardens(),
     prisma.memory.findMany({
       where: {
         AND: [
@@ -79,12 +79,17 @@ export default async function GardenPage() {
     getUserFreeTierUsage(userId),
   ]);
 
+  const [gardens, usage] = initialGardens.some((garden) => garden.userId === userId)
+    ? [initialGardens, initialUsage]
+    : await ensureUserDefaultGarden(userId).then(() => Promise.all([readGardens(), getUserFreeTierUsage(userId)]));
+
   return (
     <GardenView
       initialGardens={gardens}
       initialMemories={memories}
       usage={usage}
       currentUserId={userId}
+      userName={session.user.name ?? session.user.email}
     />
   );
 }

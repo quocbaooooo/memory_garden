@@ -39,6 +39,7 @@ model User {
   gardens       Garden[]
   memories      Memory[]
   comments      Comment[]
+  discussionComments DiscussionComment[]
   reactions     Reaction[]
   gardenMembers GardenMember[]
 }
@@ -155,6 +156,31 @@ model Comment {
   createdAt DateTime @default(now())
   memory    Memory   @relation(fields: [memoryId], references: [id], onDelete: Cascade)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model DiscussionTopic {
+  id          String              @id
+  title       String
+  subtitle    String?
+  imageUrl    String?
+  externalUrl String
+  updatedAt   DateTime            @updatedAt
+  comments    DiscussionComment[]
+
+  @@index([updatedAt])
+}
+
+model DiscussionComment {
+  id        String          @id @default(uuid())
+  topicId   String
+  userId    String
+  content   String          @db.Text
+  createdAt DateTime        @default(now())
+  topic     DiscussionTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([topicId, createdAt, id])
+  @@index([userId])
 }
 
 model Reaction {
