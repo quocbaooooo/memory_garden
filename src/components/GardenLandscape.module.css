@@ -1,0 +1,73 @@
+.landscape {
+  position: relative;
+  background: #637956;
+}
+
+.scenery,
+.light,
+.particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.scenery {
+  background:
+    linear-gradient(180deg, transparent 28%, rgb(27 46 28 / 32%)),
+    url("/garden-landscape.webp") center 55% / cover no-repeat,
+    radial-gradient(ellipse at 48% 28%, #eedea4, transparent 52%),
+    linear-gradient(145deg, #314a35, #84945e 52%, #3e6040);
+  transition: filter 650ms ease;
+}
+
+.light {
+  background: linear-gradient(125deg, rgb(255 230 167 / 27%), transparent 62%);
+  transition: background 650ms ease;
+}
+
+[data-season="spring"] .scenery { filter: hue-rotate(9deg) saturate(1.15) brightness(1.04); }
+[data-season="autumn"] .scenery { filter: sepia(.44) saturate(1.25); }
+[data-season="winter"] .scenery { filter: saturate(.48) brightness(1.13); }
+[data-season="spring"] .light { background: linear-gradient(120deg, rgb(252 210 224 / 38%), transparent 72%); }
+[data-season="autumn"] .light { background: linear-gradient(120deg, rgb(242 160 78 / 33%), transparent 75%); }
+[data-season="winter"] .light { background: linear-gradient(120deg, rgb(203 225 255 / 45%), transparent 75%); }
+
+.particles span {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  opacity: .7;
+  background-color: #fff4bc;
+  box-shadow: 0 0 9px 2px #ffe198;
+  animation: drift 7s ease-in-out infinite alternate;
+}
+
+[data-season="winter"] .particles span {
+  background-color: white;
+  box-shadow: 0 0 6px #def4ff;
+}
+
+.plot { animation: emerge 360ms ease both; }
+.plant { filter: drop-shadow(0 4px 7px rgb(30 47 28 / 25%)); }
+[data-single="true"] > .plot { grid-column: 1 / -1; }
+
+@media (min-width: 640px) {
+  .landscape [data-many="true"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .plot:nth-child(3n + 2) { margin-top: 1.5rem; }
+}
+
+@keyframes drift {
+  from { transform: translate(0, 12px); opacity: .15; }
+  to { transform: translate(18px, -22px); opacity: .85; }
+}
+
+@keyframes emerge {
+  from { transform: translateY(8px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scenery, .light { transition: none; }
+  .particles span, .plot { animation: none; }
+}

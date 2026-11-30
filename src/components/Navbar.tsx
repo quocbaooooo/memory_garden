@@ -1,12 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
   CalendarDays,
   Compass,
-  Flower2,
   LogOut,
   Menu,
   MessageCircle,
@@ -40,13 +40,15 @@ const SIDEBAR_LINKS = [
 
 function BrandLink({ onClick }: { onClick?: () => void }) {
   return (
-    <Link href="/" onClick={onClick} className="flex shrink-0 items-center gap-2">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-fixed text-primary">
-        <Flower2 aria-hidden="true" className="size-5" />
-      </span>
-      <span className="whitespace-nowrap font-display text-xl font-semibold tracking-tight text-on-surface">
-        Memory Garden
-      </span>
+    <Link href="/" onClick={onClick} className="flex min-w-0 items-center">
+      <Image
+        src="/memory-garden-logo.webp"
+        alt="Memory Garden"
+        width={768}
+        height={150}
+        sizes="192px"
+        className="h-auto w-44 max-w-full object-contain xl:w-48"
+      />
     </Link>
   );
 }

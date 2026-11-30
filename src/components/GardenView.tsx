@@ -18,6 +18,7 @@ import {
 import { PLANT_META } from "./labels";
 import { MemoryCard, type MemoryCardItem } from "./MemoryCard";
 import { GardenMemoryGallery } from "./GardenMemoryGallery";
+import { GardenLandscape } from "./GardenLandscape";
 import type { UsageSummary } from "@/lib/limits";
 
 export interface GardenItem {
@@ -64,6 +65,7 @@ export function GardenView({
   );
   const [selectedPlantId, setSelectedPlantId] = useState<string>("all");
   const [galleryPlantId, setGalleryPlantId] = useState<string | null>(null);
+  const [showLandscape, setShowLandscape] = useState(false);
   const [searchText, setSearchText] = useState("");
 
   const [showAddPlant, setShowAddPlant] = useState(false);
@@ -447,7 +449,7 @@ export function GardenView({
               <button
                 type="button"
                 aria-haspopup="dialog"
-                onClick={() => setGalleryPlantId("all")}
+                onClick={() => setShowLandscape(true)}
                 className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-primary px-4 py-2.5 text-left text-on-primary shadow-sm transition-colors hover:bg-primary-container"
               >
                 <Sprout aria-hidden="true" className="size-4 shrink-0" />
@@ -455,7 +457,7 @@ export function GardenView({
                   {activeGarden.name}
                 </span>
                 <span className="inline-flex items-center gap-1 text-xs">
-                  Xem {gardenMemories.length} hạt giống <ArrowUpRight aria-hidden="true" className="size-3.5" />
+                  Xem khu vườn <ArrowUpRight aria-hidden="true" className="size-3.5" />
                 </span>
               </button>
 
@@ -574,9 +576,18 @@ export function GardenView({
             </div>
           )}
         </section>
+        {activeGarden && showLandscape && (
+          <GardenLandscape
+            key={`landscape-${activeGarden.id}`}
+            garden={activeGarden}
+            memoryCount={gardenMemories.length}
+            onClose={() => setShowLandscape(false)}
+            onOpenMemories={setGalleryPlantId}
+          />
+        )}
         {activeGarden && galleryPlantId !== null && (
           <GardenMemoryGallery
-            key={activeGarden.id}
+            key={`gallery-${activeGarden.id}`}
             garden={activeGarden}
             memories={gardenMemories}
             initialPlantId={galleryPlantId}

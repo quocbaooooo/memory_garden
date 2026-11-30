@@ -1,0 +1,112 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+import { ArrowUpRight, Images, Sprout, X } from "lucide-react";
+import type { GardenItem } from "./GardenView";
+import { PLANT_META } from "./labels";
+import styles from "./GardenLandscape.module.css";
+
+const seasons = [
+  { label: "Xuân", theme: "spring" },
+  { label: "Hạ", theme: "summer" },
+  { label: "Thu", theme: "autumn" },
+  { label: "Đông", theme: "winter" },
+] as const;
+
+export function GardenLandscape({ garden, memoryCount, onClose, onOpenMemories }: {
+  garden: GardenItem;
+  memoryCount: number;
+  onClose: () => void;
+  onOpenMemories: (plantId: string) => void;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const [season, setSeason] = useState<(typeof seasons)[number]["theme"]>("summer");
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      onClose={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) event.currentTarget.close();
+      }}
+      className="fixed inset-0 m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-6xl overflow-hidden rounded-[26px] bg-surface p-0 text-on-surface shadow-2xl backdrop:bg-inverse-surface/60 sm:max-h-[calc(100dvh-2.5rem)] sm:w-[calc(100%-2.5rem)]"
+    >
+      <div className="max-h-[inherit] overflow-y-auto overscroll-contain">
+        <header className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-4">
+          <div className="min-w-0">
+            <h2 id={titleId} className="break-words font-display text-xl font-semibold sm:text-3xl">{garden.name}</h2>
+            <p className="mt-0.5 text-xs text-on-surface-variant">{garden.plants.length} cây · {memoryCount} ký ức</p>
+          </div>
+          <button type="button" aria-label="Đóng khu vườn" onClick={() => dialogRef.current?.close()} className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-container-low hover:bg-primary-fixed">
+            <X aria-hidden="true" className="size-5" />
+          </button>
+        </header>
+
+        <div className={`${styles.landscape} mx-2 isolate overflow-hidden rounded-2xl sm:mx-4`} data-season={season}>
+          <div aria-hidden="true" className={styles.scenery} />
+          <div aria-hidden="true" className={styles.light} />
+          <div aria-hidden="true" className={styles.particles}>
+            {Array.from({ length: 16 }, (_, index) => (
+              <span key={index} style={{
+                left: `${6 + (index * 17) % 88}%`,
+                top: `${9 + (index * 23) % 79}%`,
+                animationDelay: `${index * -0.65}s`,
+                animationDuration: `${6 + index % 5}s`,
+              }} />
+            ))}
+          </div>
+          <div className="relative flex min-h-[340px] flex-col gap-4 px-3 py-4 sm:min-h-[430px] sm:px-6">
+            <div role="group" aria-label="Chọn mùa cho khung cảnh" className="mx-auto flex max-w-full flex-wrap justify-center gap-0.5 rounded-full bg-surface/95 p-1 text-xs font-semibold shadow-sm sm:gap-1">
+              {seasons.map(({ label, theme }) => (
+                <button key={theme} type="button" aria-pressed={season === theme} onClick={() => setSeason(theme)} className="rounded-full px-3 py-1.5 hover:bg-primary-fixed/50 aria-pressed:bg-primary aria-pressed:text-on-primary sm:px-4">
+                  {label}
+                </button>
+              ))}
+            </div>
+            {garden.plants.length ? (
+              <ul className="mx-auto mt-auto grid w-full max-w-4xl grid-cols-2 items-start justify-center gap-x-2 gap-y-4 pb-2 sm:gap-x-4 sm:gap-y-5" data-many={garden.plants.length > 2} data-single={garden.plants.length === 1}>
+                {garden.plants.map((plant, index) => {
+                  const meta = PLANT_META[plant.type];
+                  return (
+                    <li key={plant.id} className={`${styles.plot} flex min-w-0 justify-center`} style={{ animationDelay: `${Math.min(index, 10) * 55}ms` }}>
+                      <button type="button" onClick={() => onOpenMemories(plant.id)} className="group flex min-w-0 max-w-full flex-col items-center gap-1.5 rounded-xl text-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+                        <span aria-hidden="true" className={`${styles.plant} ${meta.accentClass} grid size-12 place-items-center rounded-full border-2 border-white/85 text-3xl shadow-lg transition-transform group-hover:-translate-y-1 group-hover:scale-110 sm:size-16 sm:text-4xl`}>
+                          {meta.emoji}
+                        </span>
+                        <span className="flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-xl bg-surface/95 px-2.5 py-1.5 text-xs shadow-md transition-colors group-hover:bg-white sm:px-3">
+                          <span className="max-w-full break-words font-semibold">{plant.name}</span>
+                          <span className="whitespace-nowrap rounded-full bg-primary-fixed/65 px-1.5 py-0.5 text-[11px] font-medium text-on-primary-fixed-variant">{plant._count.memories} ký ức</span>
+                          <ArrowUpRight aria-hidden="true" className="hidden size-3 shrink-0 text-primary sm:block" />
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="mx-auto my-auto rounded-xl bg-surface/95 px-4 py-3 text-sm">Khu vườn đang chờ cây đầu tiên.</p>
+            )}
+          </div>
+        </div>
+
+        <footer className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-4">
+          {garden.plants.length > 0 && (
+            <p className="inline-flex items-center gap-2 text-xs text-on-surface-variant">
+              <Sprout aria-hidden="true" className="size-4 shrink-0 text-primary" /> Chọn một cây để xem ký ức đã gieo.
+            </p>
+          )}
+          <button type="button" onClick={() => onOpenMemories("all")} className="ml-auto inline-flex items-center gap-2 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-on-primary hover:bg-primary-container">
+            <Images aria-hidden="true" className="size-4" /> Xem tất cả ký ức
+          </button>
+        </footer>
+      </div>
+    </dialog>
+  );
+}
