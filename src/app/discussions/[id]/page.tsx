@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowUpRight, Film, Music2 } from "lucide-react";
 import { DiscussionCommentForm } from "@/components/DiscussionForms";
 import { MusicPlayer } from "@/components/MusicPlayer";
@@ -34,13 +34,13 @@ export default async function DiscussionPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ page?: string }>;
 }) {
-  const [{ id }, { page: param }] = await Promise.all([params, searchParams]);
+  const [{ id }, { page: param }, session] = await Promise.all([params, searchParams, auth()]);
   if (!validTopicId(id)) notFound();
   const number = Number(param);
   const page = Number.isInteger(number) && number > 0 && number <= 1000 ? number : 1;
   const path = `/discussions/${id}`;
-  const [session, topic, comments] = await Promise.all([
-    auth(),
+  if (!session?.user?.id) redirect(`/login?next=${encodeURIComponent(path)}`);
+  const [topic, comments] = await Promise.all([
     findTopic(id).catch((error) => {
       if ((error instanceof NguonCError || error instanceof SpotifyEmbedError) && error.status === 404) return null;
       console.error("Could not load discussion topic", error);
@@ -84,9 +84,7 @@ export default async function DiscussionPage({
           )}
           <section className="mt-6 rounded-3xl border border-outline-variant/30 bg-surface-container-lowest p-4 sm:p-6">
             <h2 className="mb-4 text-lg font-semibold">Bình luận</h2>
-            {session?.user?.id ? (comments && page === 1 && <DiscussionCommentForm topicId={id} />) : (
-              <Link href={`/login?next=${encodeURIComponent(path)}`} className="text-sm font-semibold text-primary hover:underline">Đăng nhập để bình luận</Link>
-            )}
+            {comments && page === 1 && <DiscussionCommentForm topicId={id} />}
             {comments?.length ? (
               <ol className="mt-4 divide-y divide-outline-variant/30">
                 {comments.slice(0, commentsPerPage).map((comment) => (

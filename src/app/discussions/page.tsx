@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Film, MessageCircle, Music2, Search, Sprout } from "lucide-react";
 import { OpenSpotifyDiscussion } from "@/components/DiscussionForms";
@@ -198,7 +199,7 @@ async function FilmSection({ films }: { films: Promise<Topic[] | null> }) {
 }
 
 async function MusicChart({ songs }: { songs: Promise<Topic[] | null> }) {
-  const [chartSongs, session] = await Promise.all([songs, auth()]);
+  const chartSongs = await songs;
   return (
     <section className="min-w-0 rounded-3xl bg-primary-fixed/20 p-4 sm:p-5">
       <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold"><Music2 aria-hidden="true" className="size-5 text-primary" /> {songHeading}</h2>
@@ -213,9 +214,7 @@ async function MusicChart({ songs }: { songs: Promise<Topic[] | null> }) {
         Xem Top 100 trên Apple Music <ArrowUpRight aria-hidden="true" className="size-3" />
       </a>
       <div className="mt-4 border-t border-outline-variant/40 pt-4">
-        {session?.user?.id ? <OpenSpotifyDiscussion /> : (
-          <Link href="/login?next=%2Fdiscussions" className="text-sm font-semibold text-primary hover:underline">Đăng nhập để mở chủ đề từ link Spotify</Link>
-        )}
+        <OpenSpotifyDiscussion />
       </div>
     </section>
   );
@@ -252,7 +251,8 @@ export default async function DiscussionsPage({
 }: {
   searchParams: Promise<{ music?: string | string[] }>;
 }) {
-  const { music } = await searchParams;
+  const [session, { music }] = await Promise.all([auth(), searchParams]);
+  if (!session?.user?.id) redirect("/login?next=%2Fdiscussions");
   const term = typeof music === "string" ? music.trim() : "";
   const films = latestFilms().catch(() => null);
   const songs = trendingSongs().catch(() => null);

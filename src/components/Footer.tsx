@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowUp, Flower2, Sprout } from "lucide-react";
 
 export function Footer({ signedIn }: { signedIn: boolean }) {
-  const groups = [
+  const groups = signedIn ? [
     { title: "Khu vườn", links: [
       { href: "/garden", label: "Vườn của tôi" },
       { href: "/timeline", label: "Ngày này năm xưa" },
@@ -13,7 +13,16 @@ export function Footer({ signedIn }: { signedIn: boolean }) {
     ] },
     { title: "Tài khoản", links: [
       { href: "/pricing", label: "Bảng giá" },
-      ...(signedIn ? [] : [{ href: "/login", label: "Đăng nhập" }, { href: "/register", label: "Tạo tài khoản" }]),
+    ] },
+  ] : [
+    { title: "Memory Garden", links: [
+      { href: "/", label: "Trang chủ" },
+      { href: "/explore", label: "Khám phá" },
+      { href: "/pricing", label: "Bảng giá" },
+    ] },
+    { title: "Tài khoản", links: [
+      { href: "/login", label: "Đăng nhập" },
+      { href: "/register", label: "Tạo tài khoản" },
     ] },
   ];
 
@@ -34,7 +43,7 @@ export function Footer({ signedIn }: { signedIn: boolean }) {
               {signedIn ? "Gieo ký ức mới" : "Bắt đầu khu vườn của bạn"}
             </Link>
           </div>
-          <nav aria-label="Liên kết cuối trang" className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-x-6">
+          <nav aria-label="Liên kết cuối trang" className={`grid grid-cols-2 gap-x-4 gap-y-6 sm:gap-x-6 ${signedIn ? "sm:grid-cols-3" : ""}`}>
             {groups.map(({ title, links }) => (
               <div key={title}>
                 <h2 className="text-sm font-semibold text-primary">{title}</h2>

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import type { Mood } from "@prisma/client";
 import { ArrowRight, Flower2, MessageCircle, Search, Sparkles, Sprout, Sun } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { auth } from "@/lib/auth";
 import { MOOD_META } from "@/components/labels";
 import { MemoryCard } from "@/components/MemoryCard";
 
@@ -49,6 +50,7 @@ export default async function ExplorePage({
     mood && VALID_MOODS.includes(mood as Mood) ? (mood as Mood) : undefined;
   const query = q?.trim() || undefined;
   const memories = publicMemories(activeMood, query);
+  const signedIn = Boolean((await auth())?.user?.id);
 
   return (
     <div className="max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col gap-10">
@@ -122,7 +124,7 @@ export default async function ExplorePage({
         </div>
       </header>
 
-      <Link href="/discussions" className="flex items-center gap-3 rounded-2xl border border-primary/20 bg-primary-fixed/25 p-4 hover:bg-primary-fixed/45 sm:gap-4 sm:px-6">
+      {signedIn && <Link href="/discussions" className="flex items-center gap-3 rounded-2xl border border-primary/20 bg-primary-fixed/25 p-4 hover:bg-primary-fixed/45 sm:gap-4 sm:px-6">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-fixed text-primary">
           <MessageCircle aria-hidden="true" className="size-5" />
         </span>
@@ -131,7 +133,7 @@ export default async function ExplorePage({
           <span className="block text-sm text-on-surface-variant">Xem chủ đề đang thịnh hành và chia sẻ cảm nhận.</span>
         </span>
         <ArrowRight aria-hidden="true" className="size-5 shrink-0 text-primary" />
-      </Link>
+      </Link>}
 
       {/* 2. Featured Banner: Vườn được yêu thích nhất tuần */}
       <section className="relative bg-gradient-to-br from-surface-container via-surface-container-low to-secondary-container/35 rounded-[24px] p-6 sm:p-10 shadow-[0_8px_30px_rgba(45,42,38,0.05)] overflow-hidden">

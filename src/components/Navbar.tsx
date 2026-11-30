@@ -24,17 +24,18 @@ interface NavigationUser {
   image?: string | null;
 }
 
-const NAV_LINKS = [
-  { href: "/garden", label: "Vườn của tôi", icon: Sprout },
-  { href: "/explore", label: "Khám phá", icon: Compass },
-  { href: "/timeline", label: "Ngày này năm xưa", icon: CalendarDays },
-  { href: "/pricing", label: "Bảng giá", icon: Tags },
+const PUBLIC_LINKS = [
+  { href: "/", label: "Trang chủ" },
+  { href: "/explore", label: "Khám phá" },
+  { href: "/pricing", label: "Bảng giá" },
 ];
 
 const SIDEBAR_LINKS = [
-  ...NAV_LINKS.slice(0, 2),
+  { href: "/garden", label: "Vườn của tôi", icon: Sprout },
+  { href: "/explore", label: "Khám phá", icon: Compass },
   { href: "/discussions", label: "Thảo luận", icon: MessageCircle },
-  ...NAV_LINKS.slice(2),
+  { href: "/timeline", label: "Ngày này năm xưa", icon: CalendarDays },
+  { href: "/pricing", label: "Bảng giá", icon: Tags },
 ];
 
 function BrandLink({ onClick }: { onClick?: () => void }) {
@@ -207,8 +208,8 @@ export function Navbar() {
       <div className="h-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 flex items-center justify-between gap-4">
         <BrandLink />
 
-        <nav className="hidden md:flex items-center gap-6">
-          {NAV_LINKS.map((link) => {
+        <nav aria-label="Điều hướng chính" className="hidden items-center gap-1 whitespace-nowrap md:flex lg:gap-5">
+          {PUBLIC_LINKS.map((link) => {
             const active =
               pathname === link.href || pathname.startsWith(`${link.href}/`);
             return (
@@ -237,7 +238,7 @@ export function Navbar() {
           </Link>
           <Link
             href="/register"
-            className="inline-flex items-center justify-center px-4 py-2 rounded-lg text-sm font-semibold bg-primary text-on-primary hover:bg-primary-container transition-colors shadow-[0_4px_14px_rgba(45,42,38,0.08)]"
+            className="hidden items-center justify-center whitespace-nowrap px-4 py-2 rounded-lg text-sm font-semibold bg-primary text-on-primary hover:bg-primary-container transition-colors shadow-[0_4px_14px_rgba(45,42,38,0.08)] sm:inline-flex"
           >
             Trồng ký ức đầu tiên
           </Link>
@@ -246,7 +247,9 @@ export function Navbar() {
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
             className="md:hidden p-2 rounded-lg text-on-surface hover:bg-surface-container-low"
-            aria-label="Mở menu"
+            aria-label={mobileOpen ? "Đóng menu" : "Mở menu"}
+            aria-expanded={mobileOpen}
+            aria-controls="public-mobile-menu"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -254,23 +257,29 @@ export function Navbar() {
       </div>
 
       {mobileOpen && (
-        <div className="md:hidden bg-surface border-t border-outline-variant/30 px-4 py-4 flex flex-col gap-2">
-          {NAV_LINKS.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              onClick={() => setMobileOpen(false)}
-              className="px-3 py-2 rounded-lg text-sm font-semibold text-on-surface hover:bg-surface-container-low"
-            >
-              {link.label}
-            </Link>
-          ))}
+        <div id="public-mobile-menu" className="md:hidden bg-surface border-t border-outline-variant/30 px-4 py-4 flex flex-col gap-2">
+          <nav aria-label="Điều hướng chính" className="flex flex-col gap-2">
+            {PUBLIC_LINKS.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                aria-current={pathname === link.href ? "page" : undefined}
+                onClick={() => setMobileOpen(false)}
+                className="px-3 py-2 rounded-lg text-sm font-semibold text-on-surface hover:bg-surface-container-low aria-[current=page]:bg-primary-fixed/65"
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
           <Link
             href="/login"
             onClick={() => setMobileOpen(false)}
             className="px-3 py-2 rounded-lg text-sm font-semibold bg-surface-container-low text-on-surface text-center"
           >
             Đăng nhập
+          </Link>
+          <Link href="/register" onClick={() => setMobileOpen(false)} className="rounded-lg bg-primary px-3 py-2 text-center text-sm font-semibold text-on-primary sm:hidden">
+            Trồng ký ức đầu tiên
           </Link>
         </div>
       )}

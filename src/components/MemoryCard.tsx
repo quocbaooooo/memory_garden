@@ -27,7 +27,7 @@ export interface MemoryCardItem {
   _count?: { comments: number; reactions: number };
 }
 
-export function MemoryCard({ memory }: { memory: MemoryCardItem }) {
+export function MemoryCard({ memory, wide = false }: { memory: MemoryCardItem; wide?: boolean }) {
   const moodInfo = MOOD_META[memory.mood];
   const privacyInfo = PRIVACY_META[memory.privacy];
   const plantInfo = memory.plant ? PLANT_META[memory.plant.type] : null;
@@ -38,9 +38,9 @@ export function MemoryCard({ memory }: { memory: MemoryCardItem }) {
   return (
     <Link
       href={`/memories/${memory.id}`}
-      className="group bg-surface-container-lowest rounded-2xl p-4 shadow-[0_8px_24px_rgba(45,42,38,0.05)] hover:shadow-[0_12px_32px_rgba(45,42,38,0.09)] transition-all flex flex-col gap-3.5 border border-outline-variant/15"
+      className={`group bg-surface-container-lowest rounded-2xl p-4 shadow-[0_8px_24px_rgba(45,42,38,0.05)] hover:shadow-[0_12px_32px_rgba(45,42,38,0.09)] transition-all flex flex-col gap-3.5 border border-outline-variant/15 ${wide ? "sm:flex-row sm:gap-5" : ""}`}
     >
-      <div className="rounded-xl overflow-hidden aspect-[4/3] bg-surface-container-low relative">
+      <div className={`rounded-xl overflow-hidden aspect-[4/3] bg-surface-container-low relative ${wide ? "sm:w-2/5 sm:max-w-64 sm:shrink-0" : ""}`}>
         {coverMedia ? (
           coverMedia.fileType === "video" ? (
             <video
@@ -48,12 +48,14 @@ export function MemoryCard({ memory }: { memory: MemoryCardItem }) {
               className="w-full h-full object-cover"
               muted
               playsInline
+              preload="metadata"
             />
           ) : (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={coverMedia.fileUrl}
               alt={memory.title}
+              loading="lazy"
               className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
             />
           )
@@ -85,7 +87,7 @@ export function MemoryCard({ memory }: { memory: MemoryCardItem }) {
         )}
       </div>
 
-      <div className="flex flex-col gap-2 px-1 flex-1 justify-between">
+      <div className={`flex min-w-0 flex-col gap-2 px-1 flex-1 justify-between ${wide ? "sm:py-2" : ""}`}>
         <div>
           <div className="flex items-center justify-between gap-2 text-xs text-on-surface-variant mb-1.5">
             <span>{formatViDate(memory.memoryDate)}</span>
@@ -97,10 +99,10 @@ export function MemoryCard({ memory }: { memory: MemoryCardItem }) {
             )}
           </div>
 
-          <h3 className="font-display text-lg font-semibold text-on-surface group-hover:text-primary transition-colors line-clamp-1">
+          <h3 className={`font-display text-lg font-semibold text-on-surface group-hover:text-primary transition-colors ${wide ? "line-clamp-2 sm:text-2xl" : "line-clamp-1"}`}>
             {memory.title}
           </h3>
-          <p className="text-sm text-on-surface-variant line-clamp-2 mt-1 leading-relaxed">
+          <p className={`text-sm text-on-surface-variant mt-1 leading-relaxed ${wide ? "line-clamp-4" : "line-clamp-2"}`}>
             {memory.story}
           </p>
         </div>

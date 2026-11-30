@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { PlantType } from "@prisma/client";
 import {
+  ArrowUpRight,
   Music2,
   Plus,
   Search,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 import { PLANT_META } from "./labels";
 import { MemoryCard, type MemoryCardItem } from "./MemoryCard";
+import { GardenMemoryGallery } from "./GardenMemoryGallery";
 import type { UsageSummary } from "@/lib/limits";
 
 export interface GardenItem {
@@ -58,9 +60,10 @@ export function GardenView({
 }: GardenViewProps) {
   const router = useRouter();
   const [selectedGardenId, setSelectedGardenId] = useState<string>(
-    initialGardens[0]?.id ?? ""
+    initialGardens.find((garden) => garden.userId === currentUserId)?.id ?? initialGardens[0]?.id ?? ""
   );
   const [selectedPlantId, setSelectedPlantId] = useState<string>("all");
+  const [galleryPlantId, setGalleryPlantId] = useState<string | null>(null);
   const [searchText, setSearchText] = useState("");
 
   const [showAddPlant, setShowAddPlant] = useState(false);
@@ -82,10 +85,12 @@ export function GardenView({
     0
   );
 
-  const filteredMemories = initialMemories.filter((m) => {
-    if (!activeGarden) return true;
-    const plantIdsInGarden = new Set(activeGarden.plants.map((p) => p.id));
-    if (m.plant && !plantIdsInGarden.has(m.plant.id)) return false;
+  const gardenPlantIds = new Set(activeGarden?.plants.map((plant) => plant.id));
+  const gardenMemories = activeGarden
+    ? initialMemories.filter((memory) => memory.plant && gardenPlantIds.has(memory.plant.id))
+    : initialMemories;
+
+  const filteredMemories = gardenMemories.filter((m) => {
     if (selectedPlantId !== "all" && m.plant?.id !== selectedPlantId) {
       return false;
     }
@@ -439,19 +444,27 @@ export function GardenView({
         {activeGarden && (
           <section className="relative rounded-[24px] overflow-hidden bg-gradient-to-b from-[#f9f2e3] via-[#f2ece0] to-[#e4edd6] p-6 shadow-[0_8px_32px_rgba(45,42,38,0.06)] flex flex-col justify-between gap-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 bg-surface/85 backdrop-blur-md px-4 py-1.5 rounded-full shadow-sm">
-                <Sprout className="w-4 h-4 text-primary" />
-                <span className="text-sm font-semibold text-on-surface">
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => setGalleryPlantId("all")}
+                className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-primary px-4 py-2.5 text-left text-on-primary shadow-sm transition-colors hover:bg-primary-container"
+              >
+                <Sprout aria-hidden="true" className="size-4 shrink-0" />
+                <span className="text-sm font-semibold">
                   {activeGarden.name}
                 </span>
-                <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-              </div>
+                <span className="inline-flex items-center gap-1 text-xs">
+                  Xem {gardenMemories.length} hạt giống <ArrowUpRight aria-hidden="true" className="size-3.5" />
+                </span>
+              </button>
 
-              <div className="flex flex-wrap items-center gap-1.5">
+              {initialGardens.length > 1 && <div role="group" aria-label="Chọn khu vườn" className="flex flex-wrap items-center gap-1.5">
                 {initialGardens.map((g) => (
                   <button
                     key={g.id}
                     type="button"
+                    aria-pressed={g.id === activeGarden.id}
                     onClick={() => {
                       setSelectedGardenId(g.id);
                       setSelectedPlantId("all");
@@ -465,7 +478,7 @@ export function GardenView({
                     {g.name}
                   </button>
                 ))}
-              </div>
+              </div>}
             </div>
 
             {/* Interactive Plant Nodes on Rolling Hills */}
@@ -478,9 +491,11 @@ export function GardenView({
                     <button
                       key={plant.id}
                       type="button"
-                      onClick={() =>
-                        setSelectedPlantId(isSelected ? "all" : plant.id)
-                      }
+                      aria-haspopup="dialog"
+                      onClick={() => {
+                        setSelectedPlantId(plant.id);
+                        setGalleryPlantId(plant.id);
+                      }}
                       className={`text-left rounded-2xl p-4 transition-all flex items-center gap-4 border backdrop-blur-sm ${
                         isSelected
                           ? "bg-surface-container-lowest border-primary shadow-lg -translate-y-1"
@@ -559,6 +574,15 @@ export function GardenView({
             </div>
           )}
         </section>
+        {activeGarden && galleryPlantId !== null && (
+          <GardenMemoryGallery
+            key={activeGarden.id}
+            garden={activeGarden}
+            memories={gardenMemories}
+            initialPlantId={galleryPlantId}
+            onClose={() => setGalleryPlantId(null)}
+          />
+        )}
       </div>
     </div>
   );

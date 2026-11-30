@@ -46,25 +46,10 @@ export default async function GardenPage() {
     readGardens(),
     prisma.memory.findMany({
       where: {
-        AND: [
-          buildMemoryVisibilityWhere(userId),
-          {
-            OR: [
-              { userId },
-              {
-                privacy: "FRIENDS",
-                plant: {
-                  garden: {
-                    OR: [
-                      { userId },
-                      { members: { some: { userId } } },
-                    ],
-                  },
-                },
-              },
-            ],
-          },
-        ],
+        ...buildMemoryVisibilityWhere(userId),
+        plant: {
+          garden: { OR: [{ userId }, { members: { some: { userId } } }] },
+        },
       },
       orderBy: [{ memoryDate: "desc" }, { createdAt: "desc" }],
       include: {
