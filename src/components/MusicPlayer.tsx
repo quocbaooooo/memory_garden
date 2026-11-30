@@ -60,17 +60,23 @@ export function MusicPlayer({
           <p className="text-xs text-on-surface-variant truncate">{artist}</p>
         </div>
       </div>
-      <iframe
+      <SpotifyTrackFrame spotifyId={spotifyId} title={title} />
+    </div>
+  );
+}
+
+export function SpotifyTrackFrame({ spotifyId, title, height = 152 }: { spotifyId: string; title: string; height?: number }) {
+  return (
+    <iframe
         title={`Spotify player - ${title}`}
         src={`https://open.spotify.com/embed/track/${encodeURIComponent(
           spotifyId
         )}?utm_source=generator&theme=0`}
         width="100%"
-        height="152"
+        height={height}
         allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
         loading="lazy"
         className="rounded-xl border-0"
-      />
-    </div>
+    />
   );
 }

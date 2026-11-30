@@ -1,9 +1,9 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { findTopic, spotifyTopic, validTopicId } from "@/lib/discussions";
+import { DISCUSSION_FEED_TAG, findTopic, spotifyTopic, validTopicId } from "@/lib/discussions";
 import { prisma } from "@/lib/prisma";
 import { getSpotifyEmbed, SpotifyEmbedError } from "@/lib/spotify-embed";
 
@@ -63,6 +63,7 @@ export async function postDiscussionComment(topicId: string, state: CommentState
   }
 
   revalidatePath("/discussions");
+  revalidateTag(DISCUSSION_FEED_TAG);
   revalidatePath(`/discussions/${topicId}`);
   return { error: "", revision: state.revision + 1 };
 }

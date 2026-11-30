@@ -8,6 +8,7 @@ type ItunesResult = {
   collectionName?: string;
   trackViewUrl?: string;
   previewUrl?: string;
+  artworkUrl100?: string;
 };
 
 async function loadSongs(endpoint: "search" | "lookup", parameters: Record<string, string>) {
@@ -20,7 +21,7 @@ async function loadSongs(endpoint: "search" | "lookup", parameters: Record<strin
   if (!response.ok) throw new Error("Không thể tải dữ liệu từ iTunes.");
 
   const data = (await response.json()) as { results?: ItunesResult[] };
-  return (data.results ?? []).flatMap(({ kind, trackId, trackName, artistName, collectionName, trackViewUrl, previewUrl }) => {
+  return (data.results ?? []).flatMap(({ kind, trackId, trackName, artistName, collectionName, trackViewUrl, previewUrl, artworkUrl100 }) => {
     if (
       kind !== "song" || !trackId || !Number.isSafeInteger(trackId) ||
       !trackName || !trackViewUrl || !/^https:\/\/(?:music|itunes)\.apple\.com\//.test(trackViewUrl)
@@ -30,7 +31,7 @@ async function loadSongs(endpoint: "search" | "lookup", parameters: Record<strin
       id: `apple-${trackId}`,
       title: trackName,
       subtitle: [artistName, collectionName].filter(Boolean).join(" · ") || null,
-      imageUrl: null,
+      imageUrl: artworkUrl100 && /^https:\/\/[a-z0-9-]+\.mzstatic\.com\//i.test(artworkUrl100) ? artworkUrl100 : null,
       externalUrl: trackViewUrl,
       previewUrl: previewUrl && /^https:\/\/[a-z0-9-]+\.(?:itunes\.apple\.com|music\.apple\.com|mzstatic\.com)\//i.test(previewUrl) ? previewUrl : null,
     }];

@@ -37,9 +37,13 @@ export interface GardenItem {
   }>;
 }
 
+export interface GardenMemoryItem extends MemoryCardItem {
+  songs: Array<{ id: string; spotifyId: string; title: string; artist: string }>;
+}
+
 interface GardenViewProps {
   initialGardens: GardenItem[];
-  initialMemories: MemoryCardItem[];
+  initialMemories: GardenMemoryItem[];
   usage: UsageSummary;
   currentUserId: string;
   userName?: string | null;
@@ -179,7 +183,7 @@ export function GardenView({
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
       <div className="@container w-full rounded-[24px] bg-surface-container-low p-5 sm:p-7 shadow-[0_6px_24px_rgba(45,42,38,0.04)] flex flex-col gap-7">
         {/* 1. Header chào đón & hành động */}
-        <section className="flex flex-col @min-[70rem]:flex-row @min-[70rem]:items-end justify-between gap-5">
+        <section className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5 max-w-2xl">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-container/60 text-on-secondary-container text-xs font-medium">
@@ -203,11 +207,12 @@ export function GardenView({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative flex-grow sm:flex-grow-0 sm:w-72">
+          <div className="flex flex-col gap-2 @min-[39rem]:flex-row @min-[39rem]:items-center">
+            <div className="relative min-w-0 flex-1">
               <Search className="w-4 h-4 text-on-surface-variant/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
-                type="text"
+                type="search"
+                aria-label="Tìm ký ức hoặc địa điểm"
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 placeholder="Tìm ký ức, địa điểm..."
@@ -215,33 +220,37 @@ export function GardenView({
               />
             </div>
 
-            {activeGarden && activeGarden.userId === currentUserId && (
+            <div className="flex flex-wrap items-center gap-1.5 @min-[39rem]:shrink-0">
+              {activeGarden && activeGarden.userId === currentUserId && (
+                <button
+                  type="button"
+                  aria-expanded={showInvite}
+                  onClick={() => { setShowInvite(!showInvite); setShowAddPlant(false); }}
+                  className="flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-xl bg-surface-container px-2.5 text-xs font-semibold text-on-surface hover:bg-surface-container-high sm:text-sm"
+                >
+                  <UserPlus className="w-4 h-4 text-primary" />
+                  <span>Mời bạn</span>
+                </button>
+              )}
+
               <button
                 type="button"
-                onClick={() => setShowInvite((v) => !v)}
-                className="px-4 py-2.5 rounded-[18px] bg-surface-container hover:bg-surface-container-high text-on-surface text-sm font-semibold shadow-xs transition-all flex items-center gap-1.5"
+                aria-expanded={showAddPlant}
+                onClick={() => { setShowAddPlant(!showAddPlant); setShowInvite(false); }}
+                className="flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-xl bg-secondary-container px-2.5 text-xs font-semibold text-on-secondary-container hover:opacity-90 sm:text-sm"
               >
-                <UserPlus className="w-4 h-4 text-primary" />
-                <span>Mời bạn</span>
+                <Plus className="w-4 h-4" />
+                <span>Trồng cây</span>
               </button>
-            )}
 
-            <button
-              type="button"
-              onClick={() => setShowAddPlant((v) => !v)}
-              className="px-4 py-2.5 rounded-[18px] bg-secondary-container text-on-secondary-container hover:opacity-90 text-sm font-semibold shadow-xs transition-all flex items-center gap-1.5"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Trồng cây</span>
-            </button>
-
-            <Link
-              href="/memories/new"
-              className="px-5 py-2.5 rounded-[18px] bg-primary text-on-primary text-sm font-semibold shadow-[0_8px_20px_rgba(55,102,56,0.22)] hover:bg-primary-container transition-all flex items-center gap-1.5"
-            >
-              <Sprout className="w-4 h-4" />
-              <span>+ Gieo ký ức mới</span>
-            </Link>
+              <Link
+                href="/memories/new"
+                className="flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-xl bg-primary px-2.5 text-xs font-semibold text-on-primary hover:bg-primary-container sm:text-sm"
+              >
+                <Sprout className="w-4 h-4" />
+                <span>Gieo ký ức mới</span>
+              </Link>
+            </div>
           </div>
         </section>
 
@@ -444,92 +453,86 @@ export function GardenView({
 
         {/* 3. Interactive Botanical Garden Canvas */}
         {activeGarden && (
-          <section className="relative rounded-[24px] overflow-hidden bg-gradient-to-b from-[#f9f2e3] via-[#f2ece0] to-[#e4edd6] p-6 shadow-[0_8px_32px_rgba(45,42,38,0.06)] flex flex-col justify-between gap-6">
+          <section className="flex flex-col gap-3 rounded-3xl bg-gradient-to-b from-[#f9f2e3] to-[#e4edd6] p-3.5 sm:p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="flex min-w-0 flex-1 items-center gap-2 font-display text-lg font-semibold">
+                <Sprout aria-hidden="true" className="size-4 shrink-0 text-primary" />
+                <span className="break-words">{activeGarden.name}</span>
+              </h2>
               <button
                 type="button"
                 aria-haspopup="dialog"
                 onClick={() => setShowLandscape(true)}
-                className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-primary px-4 py-2.5 text-left text-on-primary shadow-sm transition-colors hover:bg-primary-container"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-on-primary hover:bg-primary-container"
               >
-                <Sprout aria-hidden="true" className="size-4 shrink-0" />
-                <span className="text-sm font-semibold">
-                  {activeGarden.name}
-                </span>
-                <span className="inline-flex items-center gap-1 text-xs">
-                  Xem khu vườn <ArrowUpRight aria-hidden="true" className="size-3.5" />
-                </span>
+                Xem khu vườn <ArrowUpRight aria-hidden="true" className="size-3.5" />
               </button>
+            </div>
 
-              {initialGardens.length > 1 && <div role="group" aria-label="Chọn khu vườn" className="flex flex-wrap items-center gap-1.5">
-                {initialGardens.map((g) => (
+            {initialGardens.length > 1 && <div role="group" aria-label="Chọn khu vườn" className="flex flex-wrap items-center gap-1.5">
+              {initialGardens.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  aria-pressed={g.id === activeGarden.id}
+                  onClick={() => {
+                    setSelectedGardenId(g.id);
+                    setSelectedPlantId("all");
+                  }}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+                    g.id === activeGarden.id
+                      ? "bg-primary text-on-primary shadow-xs"
+                      : "bg-surface/80 text-on-surface-variant hover:bg-surface"
+                  }`}
+                >
+                  {g.name}
+                </button>
+              ))}
+            </div>}
+            {activeGarden.plants.length > 0 && <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-2">
+              {activeGarden.plants.map((plant) => {
+                const meta = PLANT_META[plant.type];
+                const isSelected = selectedPlantId === plant.id;
+                return (
                   <button
-                    key={g.id}
+                    key={plant.id}
                     type="button"
-                    aria-pressed={g.id === activeGarden.id}
+                    aria-haspopup="dialog"
                     onClick={() => {
-                      setSelectedGardenId(g.id);
-                      setSelectedPlantId("all");
+                      setSelectedPlantId(plant.id);
+                      setGalleryPlantId(plant.id);
                     }}
-                    className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
-                      g.id === activeGarden.id
-                        ? "bg-primary text-on-primary shadow-xs"
-                        : "bg-surface/80 text-on-surface-variant hover:bg-surface"
+                    className={`min-w-0 text-left rounded-xl p-2.5 transition-colors flex items-center gap-2.5 border ${
+                      isSelected
+                        ? "bg-surface-container-lowest border-primary"
+                        : "bg-surface/85 border-outline-variant/20 hover:bg-surface-container-lowest"
                     }`}
                   >
-                    {g.name}
-                  </button>
-                ))}
-              </div>}
-            </div>
-
-            {/* Interactive Plant Nodes on Rolling Hills */}
-            <div className="relative pt-6 pb-8">
-              <div className="grid grid-cols-1 @min-[36rem]:grid-cols-2 @min-[56rem]:grid-cols-3 gap-5 relative z-10">
-                {activeGarden.plants.map((plant) => {
-                  const meta = PLANT_META[plant.type];
-                  const isSelected = selectedPlantId === plant.id;
-                  return (
-                    <button
-                      key={plant.id}
-                      type="button"
-                      aria-haspopup="dialog"
-                      onClick={() => {
-                        setSelectedPlantId(plant.id);
-                        setGalleryPlantId(plant.id);
-                      }}
-                      className={`text-left rounded-2xl p-4 transition-all flex items-center gap-4 border backdrop-blur-sm ${
-                        isSelected
-                          ? "bg-surface-container-lowest border-primary shadow-lg -translate-y-1"
-                          : "bg-surface/85 border-outline-variant/20 shadow-sm hover:bg-surface-container-lowest hover:-translate-y-1"
-                      }`}
+                    <div
+                      className={`size-10 rounded-xl flex items-center justify-center text-2xl shrink-0 ${meta.accentClass}`}
                     >
-                      <div
-                        className={`w-14 h-14 rounded-2xl flex items-center justify-center text-3xl shrink-0 ${meta.accentClass}`}
-                      >
-                        {meta.emoji}
+                      {meta.emoji}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-primary">
+                          {meta.label}
+                        </span>
+                        <span className="shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant font-medium">
+                          {plant._count.memories} ký ức
+                        </span>
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold text-primary">
-                            {meta.label}
-                          </span>
-                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant font-medium">
-                            {plant._count.memories} ký ức
-                          </span>
-                        </div>
-                        <h3 className="font-display text-lg font-semibold text-on-surface truncate mt-0.5">
-                          {plant.name}
-                        </h3>
-                        <p className="text-xs text-on-surface-variant mt-0.5">
-                          {getGrowthLabel(plant._count.memories)}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+                      <h3 className="font-display text-sm font-semibold text-on-surface truncate mt-0.5">
+                        {plant.name}
+                      </h3>
+                      <p className="text-xs text-on-surface-variant mt-0.5">
+                        {getGrowthLabel(plant._count.memories)}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>}
           </section>
         )}
 
@@ -580,7 +583,8 @@ export function GardenView({
           <GardenLandscape
             key={`landscape-${activeGarden.id}`}
             garden={activeGarden}
-            memoryCount={gardenMemories.length}
+            memories={gardenMemories}
+            currentUserId={currentUserId}
             onClose={() => setShowLandscape(false)}
             onOpenMemories={setGalleryPlantId}
           />

@@ -27,11 +27,20 @@ export interface MemoryCardItem {
   _count?: { comments: number; reactions: number };
 }
 
-export function MemoryCard({ memory, wide = false }: { memory: MemoryCardItem; wide?: boolean }) {
+function cloudinaryCover(url: string, width: number) {
+  return url.replace(
+    /^(https:\/\/res\.cloudinary\.com\/[\w-]+\/image\/upload\/)(v\d+\/[^?#]+)$/,
+    `$1f_auto,q_auto,c_fill,g_auto,w_${width},h_${width * 3 / 4}/$2`,
+  );
+}
+
+export function MemoryCard({ memory, wide = false, imageSizes }: { memory: MemoryCardItem; wide?: boolean; imageSizes?: string }) {
   const moodInfo = MOOD_META[memory.mood];
   const privacyInfo = PRIVACY_META[memory.privacy];
   const plantInfo = memory.plant ? PLANT_META[memory.plant.type] : null;
   const coverMedia = memory.media?.[0];
+  const coverUrl = coverMedia?.fileUrl;
+  const thumbnail = coverUrl && imageSizes ? cloudinaryCover(coverUrl, 480) : coverUrl;
   const firstSong = memory.songs?.[0];
   const firstFilm = memory.films?.[0];
 
@@ -53,9 +62,12 @@ export function MemoryCard({ memory, wide = false }: { memory: MemoryCardItem; w
           ) : (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={coverMedia.fileUrl}
+              src={thumbnail}
+              srcSet={coverUrl && thumbnail !== coverUrl ? [320, 480, 720].map((width) => `${cloudinaryCover(coverUrl, width)} ${width}w`).join(", ") : undefined}
+              sizes={imageSizes}
               alt={memory.title}
               loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
             />
           )

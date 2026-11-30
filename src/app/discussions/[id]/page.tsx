@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { ArrowUpRight, Film, Music2 } from "lucide-react";
 import { DiscussionCommentForm } from "@/components/DiscussionForms";
-import { MusicPlayer } from "@/components/MusicPlayer";
-import { auth } from "@/lib/auth";
+import { DiscussionSpotifyPlayer } from "@/components/DiscussionSpotifyPlayer";
+import { readSession } from "@/lib/auth";
 import { findTopic, validTopicId } from "@/lib/discussions";
 import { prisma } from "@/lib/prisma";
 import { SpotifyEmbedError } from "@/lib/spotify-embed";
@@ -34,20 +35,18 @@ export default async function DiscussionPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ page?: string }>;
 }) {
-  const [{ id }, { page: param }, session] = await Promise.all([params, searchParams, auth()]);
+  const [{ id }, { page: param }, session] = await Promise.all([params, searchParams, readSession()]);
   if (!validTopicId(id)) notFound();
   const number = Number(param);
   const page = Number.isInteger(number) && number > 0 && number <= 1000 ? number : 1;
   const path = `/discussions/${id}`;
   if (!session?.user?.id) redirect(`/login?next=${encodeURIComponent(path)}`);
-  const [topic, comments] = await Promise.all([
-    findTopic(id).catch((error) => {
-      if ((error instanceof NguonCError || error instanceof SpotifyEmbedError) && error.status === 404) return null;
-      console.error("Could not load discussion topic", error);
-      return undefined;
-    }),
-    listComments(id, page),
-  ]);
+  const comments = listComments(id, page);
+  const topic = await findTopic(id).catch((error) => {
+    if ((error instanceof NguonCError || error instanceof SpotifyEmbedError) && error.status === 404) return null;
+    console.error("Could not load discussion topic", error);
+    return undefined;
+  });
 
   if (topic === null) notFound();
   const isFilm = id.startsWith("film-");
@@ -79,38 +78,47 @@ export default async function DiscussionPage({
           </header>
           {isSpotify && (
             <div className="mt-4">
-              <MusicPlayer spotifyId={id.slice("spotify-".length)} title={topic.title} artist={topic.subtitle ?? ""} coverUrl={topic.imageUrl} />
+              <DiscussionSpotifyPlayer spotifyId={id.slice("spotify-".length)} title={topic.title} />
             </div>
           )}
-          <section className="mt-6 rounded-3xl border border-outline-variant/30 bg-surface-container-lowest p-4 sm:p-6">
-            <h2 className="mb-4 text-lg font-semibold">Bình luận</h2>
-            {comments && page === 1 && <DiscussionCommentForm topicId={id} />}
-            {comments?.length ? (
-              <ol className="mt-4 divide-y divide-outline-variant/30">
-                {comments.slice(0, commentsPerPage).map((comment) => (
-                  <li key={comment.id} className="py-4">
-                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                      <span className="text-sm font-semibold">{comment.user.displayName}</span>
-                      <time dateTime={comment.createdAt.toISOString()} className="text-xs text-on-surface-variant">{dateFormat.format(comment.createdAt)}</time>
-                    </div>
-                    <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed">{comment.content}</p>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="mt-4 text-sm text-on-surface-variant">
-                {comments === null ? "Chưa tải được bình luận. Hãy thử tải lại trang." : page === 1 ? "Chưa có bình luận nào." : "Trang này không có bình luận."}
-              </p>
-            )}
-            <nav aria-label="Trang bình luận" className="flex flex-wrap gap-4 text-sm font-semibold text-primary">
-              {page > 1 && <Link href={page === 2 ? path : `${path}?page=${page - 1}`} className="hover:underline">Bình luận mới hơn</Link>}
-              {comments && comments.length > commentsPerPage && page < 1000 && (
-                <Link href={`${path}?page=${page + 1}`} className="hover:underline">Bình luận cũ hơn</Link>
-              )}
-            </nav>
-          </section>
+          <Suspense fallback={<p role="status" className="mt-6 text-sm text-on-surface-variant">Đang tải bình luận…</p>}>
+            <DiscussionComments id={id} path={path} page={page} result={comments} />
+          </Suspense>
         </>
       )}
     </div>
+  );
+}
+
+async function DiscussionComments({ id, path, page, result }: { id: string; path: string; page: number; result: ReturnType<typeof listComments> }) {
+  const comments = await result;
+  return (
+    <section className="mt-6 rounded-3xl border border-outline-variant/30 bg-surface-container-lowest p-4 sm:p-6">
+      <h2 className="mb-4 text-lg font-semibold">Bình luận</h2>
+      {comments && page === 1 && <DiscussionCommentForm topicId={id} />}
+      {comments?.length ? (
+        <ol className="mt-4 divide-y divide-outline-variant/30">
+          {comments.slice(0, commentsPerPage).map((comment) => (
+            <li key={comment.id} className="py-4">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="text-sm font-semibold">{comment.user.displayName}</span>
+                <time dateTime={comment.createdAt.toISOString()} className="text-xs text-on-surface-variant">{dateFormat.format(comment.createdAt)}</time>
+              </div>
+              <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed">{comment.content}</p>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="mt-4 text-sm text-on-surface-variant">
+          {comments === null ? "Chưa tải được bình luận. Hãy thử tải lại trang." : page === 1 ? "Chưa có bình luận nào." : "Trang này không có bình luận."}
+        </p>
+      )}
+      <nav aria-label="Trang bình luận" className="flex flex-wrap gap-4 text-sm font-semibold text-primary">
+        {page > 1 && <Link href={page === 2 ? path : `${path}?page=${page - 1}`} className="hover:underline">Bình luận mới hơn</Link>}
+        {comments && comments.length > commentsPerPage && page < 1000 && (
+          <Link href={`${path}?page=${page + 1}`} className="hover:underline">Bình luận cũ hơn</Link>
+        )}
+      </nav>
+    </section>
   );
 }

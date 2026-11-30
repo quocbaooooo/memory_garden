@@ -3,7 +3,7 @@ import { Be_Vietnam_Pro, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { GardenSidebar, Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
-import { auth } from "@/lib/auth";
+import { readSession } from "@/lib/auth";
 
 const beVietnamPro = Be_Vietnam_Pro({
   variable: "--font-be-vietnam-pro",
@@ -28,7 +28,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const session = await auth();
+  const session = await readSession();
   const user = session?.user;
 
   return (

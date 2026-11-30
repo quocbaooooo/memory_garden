@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowUpRight, Images, Sprout, X } from "lucide-react";
-import type { GardenItem } from "./GardenView";
+import { useRouter } from "next/navigation";
+import { ArrowUpRight, Eye, EyeOff, Images, Shuffle, Sprout, X } from "lucide-react";
+import type { GardenItem, GardenMemoryItem } from "./GardenView";
+import { GardenSoundtrack } from "./GardenSoundtrack";
 import { PLANT_META } from "./labels";
 import styles from "./GardenLandscape.module.css";
 
@@ -13,15 +15,19 @@ const seasons = [
   { label: "Đông", theme: "winter" },
 ] as const;
 
-export function GardenLandscape({ garden, memoryCount, onClose, onOpenMemories }: {
+export function GardenLandscape({ garden, memories, currentUserId, onClose, onOpenMemories }: {
   garden: GardenItem;
-  memoryCount: number;
+  memories: GardenMemoryItem[];
+  currentUserId: string;
   onClose: () => void;
   onOpenMemories: (plantId: string) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const router = useRouter();
   const titleId = useId();
   const [season, setSeason] = useState<(typeof seasons)[number]["theme"]>("summer");
+  const [showPlants, setShowPlants] = useState(true);
+  const tracks = memories.flatMap((memory) => memory.songs).filter((song) => /^[A-Za-z0-9]{22}$/.test(song.spotifyId));
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -39,14 +45,15 @@ export function GardenLandscape({ garden, memoryCount, onClose, onOpenMemories }
       className="fixed inset-0 m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-6xl overflow-hidden rounded-[26px] bg-surface p-0 text-on-surface shadow-2xl backdrop:bg-inverse-surface/60 sm:max-h-[calc(100dvh-2.5rem)] sm:w-[calc(100%-2.5rem)]"
     >
       <div className="max-h-[inherit] overflow-y-auto overscroll-contain">
-        <header className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-4">
+        <header className={`${styles.header} relative z-10 grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_auto] items-center gap-2 px-4 py-3 sm:gap-3 sm:px-6 sm:py-4`}>
           <div className="min-w-0">
             <h2 id={titleId} className="break-words font-display text-xl font-semibold sm:text-3xl">{garden.name}</h2>
-            <p className="mt-0.5 text-xs text-on-surface-variant">{garden.plants.length} cây · {memoryCount} ký ức</p>
+            <p className="mt-0.5 text-xs text-on-surface-variant">{garden.plants.length} cây · {memories.length} ký ức</p>
           </div>
-          <button type="button" aria-label="Đóng khu vườn" onClick={() => dialogRef.current?.close()} className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-container-low hover:bg-primary-fixed">
+          <button type="button" aria-label="Đóng khu vườn" onClick={() => dialogRef.current?.close()} className="col-start-[-2] row-start-1 grid size-10 shrink-0 place-items-center rounded-full bg-surface-container-low hover:bg-primary-fixed">
             <X aria-hidden="true" className="size-5" />
           </button>
+          <GardenSoundtrack storageKey={`memory-garden:soundtrack:${currentUserId}:${garden.id}`} tracks={tracks} />
         </header>
 
         <div className={`${styles.landscape} mx-2 isolate overflow-hidden rounded-2xl sm:mx-4`} data-season={season}>
@@ -70,7 +77,7 @@ export function GardenLandscape({ garden, memoryCount, onClose, onOpenMemories }
                 </button>
               ))}
             </div>
-            {garden.plants.length ? (
+            {showPlants && (garden.plants.length ? (
               <ul className="mx-auto mt-auto grid w-full max-w-4xl grid-cols-2 items-start justify-center gap-x-2 gap-y-4 pb-2 sm:gap-x-4 sm:gap-y-5" data-many={garden.plants.length > 2} data-single={garden.plants.length === 1}>
                 {garden.plants.map((plant, index) => {
                   const meta = PLANT_META[plant.type];
@@ -92,19 +99,32 @@ export function GardenLandscape({ garden, memoryCount, onClose, onOpenMemories }
               </ul>
             ) : (
               <p className="mx-auto my-auto rounded-xl bg-surface/95 px-4 py-3 text-sm">Khu vườn đang chờ cây đầu tiên.</p>
-            )}
+            ))}
           </div>
         </div>
 
         <footer className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-4">
-          {garden.plants.length > 0 && (
+          {showPlants && garden.plants.length > 0 && (
             <p className="inline-flex items-center gap-2 text-xs text-on-surface-variant">
               <Sprout aria-hidden="true" className="size-4 shrink-0 text-primary" /> Chọn một cây để xem ký ức đã gieo.
             </p>
           )}
-          <button type="button" onClick={() => onOpenMemories("all")} className="ml-auto inline-flex items-center gap-2 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-on-primary hover:bg-primary-container">
-            <Images aria-hidden="true" className="size-4" /> Xem tất cả ký ức
-          </button>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {garden.plants.length > 0 && <button type="button" onClick={() => setShowPlants(!showPlants)} className="inline-flex items-center gap-1.5 rounded-xl bg-surface-container-low px-3 py-2 text-xs font-semibold hover:bg-primary-fixed">
+              {showPlants ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}
+              {showPlants ? "Ẩn cây" : "Hiện cây"}
+            </button>}
+            {memories.length > 0 && <button type="button" onClick={() => {
+              const memory = memories[Math.floor(Math.random() * memories.length)];
+              dialogRef.current?.close();
+              router.push(`/memories/${memory.id}`);
+            }} className="inline-flex items-center gap-1.5 rounded-xl bg-surface-container-low px-3 py-2 text-xs font-semibold hover:bg-primary-fixed">
+              <Shuffle aria-hidden="true" className="size-4" /> Ký ức ngẫu nhiên
+            </button>}
+            <button type="button" onClick={() => onOpenMemories("all")} className="inline-flex items-center gap-2 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-on-primary hover:bg-primary-container">
+              <Images aria-hidden="true" className="size-4" /> Xem tất cả ký ức
+            </button>
+          </div>
         </footer>
       </div>
     </dialog>

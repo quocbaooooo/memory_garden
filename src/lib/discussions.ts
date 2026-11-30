@@ -6,6 +6,7 @@ import { getSpotifyEmbed } from "@/lib/spotify-embed";
 import { findFilm, listFilms, nguonCSlugPattern } from "@/lib/nguonc";
 
 export const MUSIC_CHART_URL = "https://music.apple.com/vn/playlist/top-100-vietnam/pl.550110ec6feb4ae0aff364bcde6d1372";
+export const DISCUSSION_FEED_TAG = "discussion-feed";
 
 export type Topic = {
   id: string;
@@ -48,6 +49,11 @@ export async function latestFilms() {
   return films.slice(0, 6).map(filmTopic);
 }
 
+export async function searchDiscussionFilms(term: string) {
+  const { films } = await listFilms(term);
+  return films.slice(0, 12).map(filmTopic);
+}
+
 export const trendingSongs = cache(async (): Promise<Topic[]> => {
   const response = await fetch("https://rss.applemarketingtools.com/api/v2/vn/music/most-played/10/songs.json", {
     signal: AbortSignal.timeout(7000),
@@ -86,9 +92,17 @@ export const findTopic = cache(async (id: string): Promise<Topic | null> => {
   if (source === "spotify") {
     return spotifyTopic(await getSpotifyEmbed(`https://open.spotify.com/track/${mediaId}`));
   }
-  const [lookup, chart] = await Promise.allSettled([findItunesSong(mediaId), trendingSongs()]);
-  const chartSong = chart.status === "fulfilled" ? chart.value.find((song) => song.id === id) : null;
-  if (chartSong) return chartSong;
-  if (lookup.status === "rejected") throw lookup.reason;
-  return lookup.value;
+  const lookup = findItunesSong(mediaId);
+  function requireTopic(topic: Topic | null | undefined) {
+    if (!topic) throw new Error("Topic missing from source");
+    return topic;
+  }
+  try {
+    return await Promise.any([
+      lookup.then(requireTopic),
+      trendingSongs().then((songs) => requireTopic(songs.find((song) => song.id === id))),
+    ]);
+  } catch {
+    return lookup;
+  }
 });

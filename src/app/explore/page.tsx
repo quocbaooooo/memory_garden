@@ -1,17 +1,19 @@
 import Link from "next/link";
+import Form from "next/form";
 import { Suspense } from "react";
 import type { Mood } from "@prisma/client";
 import { ArrowRight, Flower2, MessageCircle, Search, Sparkles, Sprout, Sun } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { auth } from "@/lib/auth";
+import { readSession } from "@/lib/auth";
 import { MOOD_META } from "@/components/labels";
 import { MemoryCard } from "@/components/MemoryCard";
 
 export const dynamic = "force-dynamic";
 
 const VALID_MOODS: Mood[] = ["VUI", "NHO", "BINH_YEN", "TU_HAO", "BUON_NHE"];
+const memoriesPerPage = 12;
 
-function publicMemories(activeMood: Mood | undefined, query: string | undefined) {
+function publicMemories(activeMood: Mood | undefined, query: string | undefined, page: number) {
   // PUBLIC only — safe for unauthenticated visitors per privacy spec
   return prisma.memory.findMany({
     where: {
@@ -27,10 +29,18 @@ function publicMemories(activeMood: Mood | undefined, query: string | undefined)
           }
         : {}),
     },
-    orderBy: { createdAt: "desc" },
-    take: 48,
-    include: {
-      user: { select: { id: true, displayName: true, avatarUrl: true } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip: (page - 1) * memoriesPerPage,
+    take: memoriesPerPage + 1,
+    select: {
+      id: true,
+      title: true,
+      story: true,
+      memoryDate: true,
+      location: true,
+      mood: true,
+      privacy: true,
+      user: { select: { id: true, displayName: true } },
       plant: { select: { id: true, name: true, type: true } },
       media: { orderBy: { sortOrder: "asc" }, take: 1, select: { id: true, fileUrl: true, fileType: true } },
       songs: { take: 1, select: { id: true, title: true, artist: true } },
@@ -43,14 +53,14 @@ function publicMemories(activeMood: Mood | undefined, query: string | undefined)
 export default async function ExplorePage({
   searchParams,
 }: {
-  searchParams: Promise<{ mood?: string; q?: string }>;
+  searchParams: Promise<{ mood?: string; q?: string; page?: string }>;
 }) {
-  const { mood, q } = await searchParams;
+  const { mood, q, page: rawPage } = await searchParams;
   const activeMood =
     mood && VALID_MOODS.includes(mood as Mood) ? (mood as Mood) : undefined;
-  const query = q?.trim() || undefined;
-  const memories = publicMemories(activeMood, query);
-  const signedIn = Boolean((await auth())?.user?.id);
+  const query = typeof q === "string" ? q.trim() || undefined : undefined;
+  const pageNumber = typeof rawPage === "string" ? Number(rawPage) : 1;
+  const page = Number.isInteger(pageNumber) && pageNumber > 0 && pageNumber <= 1000 ? pageNumber : 1;
 
   return (
     <div className="max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col gap-10">
@@ -75,7 +85,7 @@ export default async function ExplorePage({
           </p>
         </div>
 
-        <form action="/explore" method="GET" className="relative flex items-center w-full">
+        <Form action="/explore" className="relative flex items-center w-full">
           {activeMood && <input type="hidden" name="mood" value={activeMood} />}
           <Search className="w-5 h-5 text-primary absolute left-5 pointer-events-none" />
           <input
@@ -92,7 +102,7 @@ export default async function ExplorePage({
             <Sparkles className="w-4 h-4" />
             Tìm
           </button>
-        </form>
+        </Form>
 
         {/* Mood filter pills */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
@@ -124,7 +134,26 @@ export default async function ExplorePage({
         </div>
       </header>
 
-      {signedIn && <Link href="/discussions" className="flex items-center gap-3 rounded-2xl border border-primary/20 bg-primary-fixed/25 p-4 hover:bg-primary-fixed/45 sm:gap-4 sm:px-6">
+      <Suspense>
+        <DiscussionShortcut />
+      </Suspense>
+
+      {/* 2. Featured Banner: Vườn được yêu thích nhất tuần */}
+      <FeaturedGarden />
+
+      <Suspense key={JSON.stringify([activeMood, query, page])} fallback={
+        <p role="status" className="rounded-2xl bg-surface-container-low p-6 text-sm text-on-surface-variant">Đang tải ký ức công khai…</p>
+      }>
+        <PublicMemoryGrid mood={activeMood} query={query} page={page} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function DiscussionShortcut() {
+  if (!(await readSession())?.user?.id) return null;
+  return (
+    <Link href="/discussions" className="flex items-center gap-3 rounded-2xl border border-primary/20 bg-primary-fixed/25 p-4 hover:bg-primary-fixed/45 sm:gap-4 sm:px-6">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-fixed text-primary">
           <MessageCircle aria-hidden="true" className="size-5" />
         </span>
@@ -133,9 +162,12 @@ export default async function ExplorePage({
           <span className="block text-sm text-on-surface-variant">Xem chủ đề đang thịnh hành và chia sẻ cảm nhận.</span>
         </span>
         <ArrowRight aria-hidden="true" className="size-5 shrink-0 text-primary" />
-      </Link>}
+    </Link>
+  );
+}
 
-      {/* 2. Featured Banner: Vườn được yêu thích nhất tuần */}
+function FeaturedGarden() {
+  return (
       <section className="relative bg-gradient-to-br from-surface-container via-surface-container-low to-secondary-container/35 rounded-[24px] p-6 sm:p-10 shadow-[0_8px_30px_rgba(45,42,38,0.05)] overflow-hidden">
         <div className="absolute -right-20 -top-20 w-80 h-80 rounded-full bg-secondary-fixed/40 blur-3xl pointer-events-none" />
         <div className="absolute -left-12 -bottom-12 w-64 h-64 rounded-full bg-primary-fixed/30 blur-2xl pointer-events-none" />
@@ -220,26 +252,29 @@ export default async function ExplorePage({
         </div>
       </section>
 
-      {/* 3. Lưới các ký ức công khai */}
-      <Suspense key={JSON.stringify([activeMood, query])} fallback={
-        <p role="status" className="rounded-2xl bg-surface-container-low p-6 text-sm text-on-surface-variant">Đang tải ký ức công khai…</p>
-      }>
-        <PublicMemoryGrid result={memories} />
-      </Suspense>
-    </div>
   );
 }
 
-async function PublicMemoryGrid({ result }: { result: ReturnType<typeof publicMemories> }) {
-  const memories = await result;
+async function PublicMemoryGrid({ mood, query, page }: { mood?: Mood; query?: string; page: number }) {
+  const result = await publicMemories(mood, query, page);
+  const memories = result.slice(0, memoriesPerPage);
+  const hasMore = result.length > memoriesPerPage && page < 1000;
+  function pageLink(target: number) {
+    const params = new URLSearchParams();
+    if (mood) params.set("mood", mood);
+    if (query) params.set("q", query);
+    if (target > 1) params.set("page", String(target));
+    return `/explore${params.size ? "?" + params.toString() : ""}#ky-uc-cong-khai`;
+  }
+
   return (
-      <section className="flex flex-col gap-5">
+      <section id="ky-uc-cong-khai" className="flex scroll-mt-20 flex-col gap-5">
         <div>
           <span className="text-xs text-primary uppercase tracking-wider font-semibold">
             Tản bộ và lắng nghe
           </span>
           <h2 className="font-display text-2xl sm:text-3xl font-semibold text-on-surface mt-1">
-            Những mảnh vườn nở hoa hôm nay ({memories.length})
+            Những mảnh vườn nở hoa hôm nay
           </h2>
         </div>
 
@@ -263,9 +298,16 @@ async function PublicMemoryGrid({ result }: { result: ReturnType<typeof publicMe
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {memories.map((memory) => (
-              <MemoryCard key={memory.id} memory={memory} />
+              <MemoryCard key={memory.id} memory={memory} imageSizes="(min-width: 1024px) 310px, (min-width: 768px) 340px, calc(100vw - 64px)" />
             ))}
           </div>
+        )}
+        {(page > 1 || hasMore) && (
+          <nav aria-label="Trang ký ức công khai" className="flex items-center justify-end gap-3 text-sm font-semibold text-primary">
+            {page > 1 && <Link href={pageLink(page - 1)} className="hover:underline">Trang trước</Link>}
+            <span className="text-on-surface-variant">Trang {page}</span>
+            {hasMore && <Link href={pageLink(page + 1)} className="hover:underline">Xem thêm</Link>}
+          </nav>
         )}
       </section>
   );

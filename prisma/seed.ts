@@ -93,6 +93,9 @@ async function main() {
         location: "TP. Hồ Chí Minh",
         mood: "TU_HAO",
         privacy: "PUBLIC",
+        media: {
+          create: { fileUrl: "/sample-gardens/graduation.webp" },
+        },
         songs: {
           create: {
             spotifyId: "4uLU6hMCjMI75M1A2tKUQC",

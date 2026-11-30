@@ -57,7 +57,7 @@ export function TrackPreviewProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function TrackPreview({ id, title, url, storeUrl }: { id: string; title: string; url: string; storeUrl: string }) {
+export function TrackPreview({ id, title, url, storeUrl }: { id: string; title: string; url: string | null; storeUrl: string }) {
   const player = useContext(PreviewContext);
   if (!player) return null;
   const phase = player.playback?.id === id ? player.playback.phase : null;
@@ -66,16 +66,15 @@ export function TrackPreview({ id, title, url, storeUrl }: { id: string; title: 
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <button type="button" aria-label={active ? `Dừng nghe thử ${title}` : `Nghe thử ${title}`} aria-pressed={active}
+      {url && <button type="button" aria-label={active ? `Dừng nghe thử ${title}` : `Nghe thử ${title}`} aria-pressed={active}
         onClick={() => player.toggle(id, url)}
         className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-primary-fixed/60 px-3 text-xs font-semibold text-on-primary-fixed-variant hover:bg-primary-fixed aria-pressed:bg-primary aria-pressed:text-on-primary"
       >
         <Icon aria-hidden="true" className={`size-3.5 ${phase === "loading" ? "animate-spin" : ""}`} />
         {active ? "Dừng" : "Nghe thử"}
-      </button>
-      <a href={storeUrl} target="_blank" rel="noreferrer" className="inline-flex rounded focus-visible:outline-2 focus-visible:outline-primary">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="https://tools.applemediaservices.com/api/badges/listen-on-apple-music/badge/en-us?size=250x83" alt="Listen on Apple Music" width={92} height={30} className="h-auto w-[92px]" loading="lazy" />
+      </button>}
+      <a href={storeUrl} target="_blank" rel="noreferrer" className="inline-flex rounded text-xs font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary">
+        Apple Music ↗
       </a>
       {phase === "error" && <p role="status" className="basis-full text-xs text-error">Chưa phát được đoạn nhạc. Hãy thử lại hoặc mở Apple Music.</p>}
     </div>

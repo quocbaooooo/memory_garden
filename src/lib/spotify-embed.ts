@@ -62,6 +62,8 @@ export async function getSpotifyEmbed(input: string): Promise<SpotifyEmbed> {
     spotifyId,
     title: data.title,
     artist: data.author_name ?? "",
-    coverUrl: data.thumbnail_url?.startsWith("https://i.scdn.co/") ? data.thumbnail_url : null,
+    coverUrl: /^https:\/\/(?:i\.scdn\.co|image-cdn-(?:ak|fa)\.spotifycdn\.com)\/image\//i.test(data.thumbnail_url ?? "")
+      ? data.thumbnail_url ?? null
+      : null,
   };
 }
