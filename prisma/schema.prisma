@@ -1,0 +1,169 @@
+// prisma/schema.prisma
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Privacy {
+  PRIVATE
+  FRIENDS
+  PUBLIC
+}
+
+enum Mood {
+  VUI
+  NHO
+  BINH_YEN
+  TU_HAO
+  BUON_NHE
+}
+
+enum PlantType {
+  HUONG_DUONG
+  XUONG_RONG
+  LAVENDER
+}
+
+model User {
+  id            String         @id @default(uuid())
+  email         String         @unique
+  passwordHash  String?
+  displayName   String
+  avatarUrl     String?
+  provider      String         @default("email")
+  createdAt     DateTime       @default(now())
+  gardens       Garden[]
+  memories      Memory[]
+  comments      Comment[]
+  reactions     Reaction[]
+  gardenMembers GardenMember[]
+}
+
+model Garden {
+  id        String         @id @default(uuid())
+  userId    String
+  name      String         @default("Vườn của tôi")
+  theme     String         @default("default")
+  isPublic  Boolean        @default(false)
+  createdAt DateTime       @default(now())
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plants    Plant[]
+  members   GardenMember[]
+
+  @@index([userId])
+}
+
+model Plant {
+  id        String    @id @default(uuid())
+  gardenId  String
+  type      PlantType @default(HUONG_DUONG)
+  name      String
+  createdAt DateTime  @default(now())
+  garden    Garden    @relation(fields: [gardenId], references: [id], onDelete: Cascade)
+  memories  Memory[]
+
+  @@index([gardenId])
+}
+
+model Memory {
+  id         String         @id @default(uuid())
+  plantId    String
+  userId     String
+  title      String
+  story      String         @db.Text
+  memoryDate DateTime
+  location   String?
+  mood       Mood           @default(VUI)
+  privacy    Privacy        @default(PRIVATE)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  plant      Plant          @relation(fields: [plantId], references: [id], onDelete: Cascade)
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  media      MemoryMedia[]
+  songs      MemorySong[]
+  films      MemoryFilm[]
+  people     MemoryPerson[]
+  comments   Comment[]
+  reactions  Reaction[]
+
+  @@index([userId, memoryDate])
+  @@index([privacy, createdAt])
+}
+
+model MemoryMedia {
+  id        String @id @default(uuid())
+  memoryId  String
+  fileUrl   String
+  fileType  String @default("image")
+  sortOrder Int    @default(0)
+  memory    Memory @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+
+  @@index([memoryId])
+}
+
+model MemorySong {
+  id        String  @id @default(uuid())
+  memoryId  String
+  spotifyId String
+  title     String
+  artist    String
+  coverUrl  String?
+  memory    Memory  @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+
+  @@index([memoryId])
+}
+
+model MemoryFilm {
+  id        String  @id @default(uuid())
+  memoryId  String
+  tmdbId    String
+  title     String
+  posterUrl String?
+  year      Int?
+  memory    Memory  @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+
+  @@index([memoryId])
+}
+
+model MemoryPerson {
+  id       String  @id @default(uuid())
+  memoryId String
+  name     String
+  userId   String?
+  memory   Memory  @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+}
+
+model GardenMember {
+  gardenId String
+  userId   String
+  role     String @default("member")
+  garden   Garden @relation(fields: [gardenId], references: [id], onDelete: Cascade)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([gardenId, userId])
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  memoryId  String
+  userId    String
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+  memory    Memory   @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Reaction {
+  id       String @id @default(uuid())
+  memoryId String
+  userId   String
+  emoji    String
+  memory   Memory @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([memoryId, userId, emoji])
+}

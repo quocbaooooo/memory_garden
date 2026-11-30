@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-surface: #fff8f3;
+  --color-background: #fff8f3;
+  --color-surface-bright: #fff8f3;
+  --color-surface-dim: #e2d9ce;
+  --color-surface-variant: #ebe1d6;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #fcf2e7;
+  --color-surface-container: #f6ece1;
+  --color-surface-container-high: #f1e7dc;
+  --color-surface-container-highest: #ebe1d6;
+  --color-on-surface: #1f1b14;
+  --color-on-background: #1f1b14;
+  --color-on-surface-variant: #42493f;
+  --color-inverse-surface: #353028;
+  --color-inverse-on-surface: #f9efe4;
+  --color-outline: #72796f;
+  --color-outline-variant: #c1c9bd;
+
+  --color-primary: #376638;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #4f804f;
+  --color-on-primary-container: #f7fff1;
+  --color-primary-fixed: #baf0b6;
+  --color-primary-fixed-dim: #9fd49b;
+  --color-on-primary-fixed: #002105;
+  --color-on-primary-fixed-variant: #215025;
+  --color-inverse-primary: #9fd49b;
+
+  --color-secondary: #74593f;
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: #fed9b8;
+  --color-on-secondary-container: #795d43;
+  --color-secondary-fixed: #ffdcbe;
+  --color-secondary-fixed-dim: #e3c0a0;
+  --color-on-secondary-fixed: #2a1704;
+  --color-on-secondary-fixed-variant: #5a422a;
+
+  --color-tertiary: #5d596d;
+  --color-on-tertiary: #ffffff;
+  --color-tertiary-container: #767287;
+  --color-on-tertiary-container: #fffbff;
+  --color-tertiary-fixed: #e5dff7;
+  --color-tertiary-fixed-dim: #c9c3db;
+  --color-on-tertiary-fixed: #1c192a;
+  --color-on-tertiary-fixed-variant: #484457;
+
+  --color-error: #ba1a1a;
+  --color-on-error: #ffffff;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #93000a;
+
+  --font-sans: var(--font-be-vietnam-pro), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-playfair-display), Georgia, serif;
+}
+
+body {
+  background-color: #fff8f3;
+  color: #1f1b14;
+  font-family: var(--font-sans);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
