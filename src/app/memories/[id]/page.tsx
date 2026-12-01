@@ -52,6 +52,23 @@ export default async function MemoryDetailPage({
   const plantInfo = PLANT_META[memory.plant.type];
   const privacyInfo = PRIVACY_META[memory.privacy];
   const isOwner = Boolean(viewerId && viewerId === memory.userId);
+  const canManage = isOwner || session?.user?.role === "ADMIN";
+  const availablePlants = canManage && viewerId
+    ? await prisma.plant.findMany({
+        where: session?.user?.role === "ADMIN"
+          ? undefined
+          : {
+              garden: { OR: [{ userId: viewerId }, { members: { some: { userId: viewerId } } }] },
+            },
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          name: true,
+          type: true,
+          garden: { select: { name: true } },
+        },
+      })
+    : [];
   const hasAttachments = memory.songs.length > 0 || memory.films.length > 0;
 
   return (
@@ -141,10 +158,33 @@ export default async function MemoryDetailPage({
           <div className="pt-4 border-t border-outline-variant/25">
             <MemoryDetailActions
               memoryId={memory.id}
-              isOwner={isOwner}
+              isOwner={canManage}
               isLoggedIn={Boolean(viewerId)}
               initialReactions={memory.reactions}
               currentUserId={viewerId}
+              editableMemory={
+                canManage
+                  ? {
+                      title: memory.title,
+                      story: memory.story,
+                      memoryDate: memory.memoryDate.toISOString().slice(0, 10),
+                      location: memory.location ?? "",
+                      mood: memory.mood,
+                      privacy: memory.privacy,
+                      plantId: memory.plantId,
+                      media: memory.media.map((m) => ({
+                        fileUrl: m.fileUrl,
+                        fileType: m.fileType,
+                      })),
+                    }
+                  : undefined
+              }
+              availablePlants={availablePlants.map((p) => ({
+                id: p.id,
+                name: p.name,
+                type: p.type,
+                gardenName: p.garden.name,
+              }))}
             />
           </div>
 

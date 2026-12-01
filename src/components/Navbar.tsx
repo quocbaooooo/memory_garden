@@ -11,6 +11,7 @@ import {
   Menu,
   MessageCircle,
   Plus,
+  ShieldCheck,
   Sprout,
   Tags,
   User,
@@ -22,6 +23,7 @@ interface NavigationUser {
   name?: string | null;
   email?: string | null;
   image?: string | null;
+  role?: string;
 }
 
 const PUBLIC_LINKS = [
@@ -100,6 +102,22 @@ function SidebarContent({
             </Link>
           );
         })}
+
+        {user.role === "ADMIN" && (
+          <Link
+            href="/admin"
+            onClick={onClose}
+            aria-current={pathname === "/admin" || pathname.startsWith("/admin/") ? "page" : undefined}
+            className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
+              pathname === "/admin" || pathname.startsWith("/admin/")
+                ? "bg-amber-100 text-amber-900"
+                : "text-amber-800 hover:bg-amber-50"
+            }`}
+          >
+            <ShieldCheck aria-hidden="true" className="size-5 shrink-0" />
+            Quản trị (Admin)
+          </Link>
+        )}
 
         <Link
           href="/memories/new"

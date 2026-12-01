@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canViewMemory } from "@/lib/privacy";
 
-const ALLOWED_EMOJIS = ["🌱", "☀️", "💛", "🌿", "🥹"];
+const ALLOWED_EMOJIS = ["🌱", "☀️", "💛", "🌿", "🥹", "❤️", "✨", "🫶", "🔥", "🌸"];
 
 export async function POST(
   req: Request,

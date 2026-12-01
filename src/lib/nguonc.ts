@@ -16,7 +16,7 @@ type NguonCMovie = {
 };
 
 export class NguonCError extends Error {
-  constructor(message: string, public readonly status: number) {
+  constructor(message: string, public readonly status: number, public readonly upstreamStatus?: number) {
     super(message);
   }
 }
@@ -52,7 +52,7 @@ async function request<T>(path: string, params?: URLSearchParams) {
 
   if (response.status === 404) throw new NguonCError("Không tìm thấy phim trên Nguồn C.", 404);
   if (response.status === 429) throw new NguonCError("Nguồn C đang giới hạn lượt truy cập. Hãy thử lại sau.", 429);
-  if (!response.ok) throw new NguonCError("Không tải được dữ liệu phim từ Nguồn C.", 502);
+  if (!response.ok) throw new NguonCError("Không tải được dữ liệu phim từ Nguồn C.", 502, response.status);
   return response.json() as Promise<T>;
 }
 

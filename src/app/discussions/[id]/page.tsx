@@ -2,8 +2,10 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { ArrowUpRight, Film, Music2 } from "lucide-react";
+import type { Mood } from "@prisma/client";
 import { DiscussionCommentForm } from "@/components/DiscussionForms";
 import { DiscussionSpotifyPlayer } from "@/components/DiscussionSpotifyPlayer";
+import { MOOD_META } from "@/components/labels";
 import { readSession } from "@/lib/auth";
 import { findTopic, validTopicId } from "@/lib/discussions";
 import { prisma } from "@/lib/prisma";
@@ -20,7 +22,16 @@ async function listComments(topicId: string, page: number) {
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       skip: (page - 1) * commentsPerPage,
       take: commentsPerPage + 1,
-      select: { id: true, content: true, createdAt: true, user: { select: { displayName: true } } },
+      select: {
+        id: true,
+        title: true,
+        content: true,
+        mood: true,
+        imageUrls: true,
+        spotifyId: true,
+        createdAt: true,
+        user: { select: { displayName: true } },
+      },
     });
   } catch (error) {
     console.error("Could not load discussion comments", error);
@@ -51,6 +62,7 @@ export default async function DiscussionPage({
   if (topic === null) notFound();
   const isFilm = id.startsWith("film-");
   const isNguonCFilm = id.startsWith("film-nguonc-");
+  const isNetflixFilm = id.startsWith("film-netflix-");
   const isSpotify = id.startsWith("spotify-");
 
   return (
@@ -72,7 +84,7 @@ export default async function DiscussionPage({
               <h1 className="mt-1 font-display text-2xl font-semibold sm:text-3xl">{topic.title}</h1>
               {topic.subtitle && <p className="mt-1 text-sm text-on-surface-variant">{topic.subtitle}</p>}
               <a href={topic.externalUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
-                Mở trên {isNguonCFilm ? "Nguồn C" : isFilm ? "TMDB" : isSpotify ? "Spotify" : "Apple Music"} <ArrowUpRight aria-hidden="true" className="size-4" />
+                Mở trên {isNguonCFilm ? "Nguồn C" : isNetflixFilm ? "Netflix Tudum" : isFilm ? "TMDB" : isSpotify ? "Spotify" : "Apple Music"} <ArrowUpRight aria-hidden="true" className="size-4" />
               </a>
             </div>
           </header>
@@ -98,15 +110,48 @@ async function DiscussionComments({ id, path, page, result }: { id: string; path
       {comments && page === 1 && <DiscussionCommentForm topicId={id} />}
       {comments?.length ? (
         <ol className="mt-4 divide-y divide-outline-variant/30">
-          {comments.slice(0, commentsPerPage).map((comment) => (
-            <li key={comment.id} className="py-4">
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="text-sm font-semibold">{comment.user.displayName}</span>
-                <time dateTime={comment.createdAt.toISOString()} className="text-xs text-on-surface-variant">{dateFormat.format(comment.createdAt)}</time>
-              </div>
-              <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed">{comment.content}</p>
-            </li>
-          ))}
+          {comments.slice(0, commentsPerPage).map((comment) => {
+            const images = Array.isArray(comment.imageUrls)
+              ? comment.imageUrls.filter((u): u is string => typeof u === "string")
+              : [];
+            const moodMeta = comment.mood && comment.mood in MOOD_META
+              ? MOOD_META[comment.mood as Mood]
+              : null;
+            return (
+              <li key={comment.id} className="space-y-2.5 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <span className="text-sm font-semibold">{comment.user.displayName}</span>
+                    <time dateTime={comment.createdAt.toISOString()} className="text-xs text-on-surface-variant">{dateFormat.format(comment.createdAt)}</time>
+                  </div>
+                  {moodMeta && (
+                    <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${moodMeta.badgeClass}`}>
+                      {moodMeta.emoji} {moodMeta.label}
+                    </span>
+                  )}
+                </div>
+                {comment.title && (
+                  <h3 className="font-display text-lg font-semibold text-on-surface">
+                    {comment.title}
+                  </h3>
+                )}
+                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{comment.content}</p>
+                {images.length > 0 && (
+                  <div className={`grid gap-2 ${images.length === 1 ? "max-w-sm grid-cols-1" : "grid-cols-2 sm:grid-cols-4"}`}>
+                    {images.map((url, idx) => (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img key={`${url}-${idx}`} src={url} alt="" className="aspect-square w-full rounded-xl object-cover shadow-2xs" />
+                    ))}
+                  </div>
+                )}
+                {comment.spotifyId && (
+                  <div className="max-w-md pt-1">
+                    <DiscussionSpotifyPlayer spotifyId={comment.spotifyId} title={comment.title ?? "Nhạc đính kèm"} />
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ol>
       ) : (
         <p className="mt-4 text-sm text-on-surface-variant">

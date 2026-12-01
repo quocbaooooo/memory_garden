@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Eye, EyeOff, Images, Shuffle, Sprout, X } from "lucide-react";
+import { ArrowUpRight, Droplets, Eye, EyeOff, Flame, Images, Shuffle, Sprout, X } from "lucide-react";
 import type { GardenItem, GardenMemoryItem } from "./GardenView";
 import { GardenSoundtrack } from "./GardenSoundtrack";
 import { PLANT_META } from "./labels";
@@ -15,12 +15,26 @@ const seasons = [
   { label: "Đông", theme: "winter" },
 ] as const;
 
-export function GardenLandscape({ garden, memories, currentUserId, onClose, onOpenMemories }: {
+export interface GardenLandscapeWaterInfo {
+  waterPoints: number;
+  totalWaterings: number;
+  streakDays: number;
+  wateringsToday: number;
+  waterCost: number;
+  canCare: boolean;
+  isWatering?: boolean;
+  justWatered?: boolean;
+  onWater?: () => void;
+}
+
+export function GardenLandscape({ garden, memories, currentUserId, onClose, onOpenMemories, inline = false, waterInfo }: {
   garden: GardenItem;
   memories: GardenMemoryItem[];
   currentUserId: string;
-  onClose: () => void;
+  onClose?: () => void;
   onOpenMemories: (plantId: string) => void;
+  inline?: boolean;
+  waterInfo?: GardenLandscapeWaterInfo;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const router = useRouter();
@@ -30,29 +44,41 @@ export function GardenLandscape({ garden, memories, currentUserId, onClose, onOp
   const tracks = memories.flatMap((memory) => memory.songs).filter((song) => /^[A-Za-z0-9]{22}$/.test(song.spotifyId));
 
   useEffect(() => {
+    if (inline) return;
     const dialog = dialogRef.current;
     if (dialog && !dialog.open) dialog.showModal();
-  }, []);
+  }, [inline]);
 
-  return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby={titleId}
-      onClose={onClose}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) event.currentTarget.close();
-      }}
-      className="fixed inset-0 m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-6xl overflow-hidden rounded-[26px] bg-surface p-0 text-on-surface shadow-2xl backdrop:bg-inverse-surface/60 sm:max-h-[calc(100dvh-2.5rem)] sm:w-[calc(100%-2.5rem)]"
-    >
-      <div className="max-h-[inherit] overflow-y-auto overscroll-contain">
+  const content = (
+      <div className={inline ? "overflow-hidden rounded-[22px] bg-surface text-on-surface" : "max-h-[inherit] overflow-y-auto overscroll-contain"}>
         <header className={`${styles.header} relative z-10 grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_auto] items-center gap-2 px-4 py-3 sm:gap-3 sm:px-6 sm:py-4`}>
           <div className="min-w-0">
             <h2 id={titleId} className="break-words font-display text-xl font-semibold sm:text-3xl">{garden.name}</h2>
-            <p className="mt-0.5 text-xs text-on-surface-variant">{garden.plants.length} cây · {memories.length} ký ức</p>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-on-surface-variant">
+              <span>{garden.plants.length} cây · {memories.length} ký ức</span>
+              {waterInfo && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-100/90 px-2.5 py-0.5 font-semibold text-sky-900">
+                  <Droplets aria-hidden="true" className="size-3.5 text-sky-600" />
+                  <span>{waterInfo.waterPoints} 💧</span>
+                  <span className="text-sky-700/70">•</span>
+                  <span>{waterInfo.totalWaterings} lượt tưới</span>
+                  {waterInfo.streakDays > 0 && (
+                    <>
+                      <span className="text-sky-700/70">•</span>
+                      <span className="inline-flex items-center gap-0.5 text-amber-700">
+                        <Flame aria-hidden="true" className="size-3" /> {waterInfo.streakDays}d
+                      </span>
+                    </>
+                  )}
+                </span>
+              )}
+            </div>
           </div>
-          <button type="button" aria-label="Đóng khu vườn" onClick={() => dialogRef.current?.close()} className="col-start-[-2] row-start-1 grid size-10 shrink-0 place-items-center rounded-full bg-surface-container-low hover:bg-primary-fixed">
-            <X aria-hidden="true" className="size-5" />
-          </button>
+          {!inline && (
+            <button type="button" aria-label="Đóng khu vườn" onClick={() => dialogRef.current?.close()} className="col-start-[-2] row-start-1 grid size-10 shrink-0 place-items-center rounded-full bg-surface-container-low hover:bg-primary-fixed">
+              <X aria-hidden="true" className="size-5" />
+            </button>
+          )}
           <GardenSoundtrack storageKey={`memory-garden:soundtrack:${currentUserId}:${garden.id}`} tracks={tracks} />
         </header>
 
@@ -69,6 +95,13 @@ export function GardenLandscape({ garden, memories, currentUserId, onClose, onOp
               }} />
             ))}
           </div>
+          {waterInfo?.justWatered && (
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-sky-400/15 backdrop-blur-[1px] transition-opacity">
+              <div className="animate-bounce rounded-full bg-white/95 px-4 py-2 text-sm font-semibold text-sky-800 shadow-lg">
+                💧 Đã tưới mát cho khu vườn!
+              </div>
+            </div>
+          )}
           <div className="relative flex min-h-[340px] flex-col gap-4 px-3 py-4 sm:min-h-[430px] sm:px-6">
             <div role="group" aria-label="Chọn mùa cho khung cảnh" className="mx-auto flex max-w-full flex-wrap justify-center gap-0.5 rounded-full bg-surface/95 p-1 text-xs font-semibold shadow-sm sm:gap-1">
               {seasons.map(({ label, theme }) => (
@@ -110,13 +143,28 @@ export function GardenLandscape({ garden, memories, currentUserId, onClose, onOp
             </p>
           )}
           <div className="ml-auto flex flex-wrap items-center gap-2">
+            {waterInfo?.canCare && waterInfo.onWater && (
+              <button
+                type="button"
+                disabled={waterInfo.isWatering || waterInfo.waterPoints < waterInfo.waterCost}
+                onClick={waterInfo.onWater}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-55"
+              >
+                <Droplets aria-hidden="true" className="size-4" />
+                {waterInfo.isWatering
+                  ? "Đang tưới..."
+                  : waterInfo.waterPoints >= waterInfo.waterCost
+                    ? `Tưới nước (-${waterInfo.waterCost} 💧)`
+                    : `Thiếu nước (${waterInfo.waterPoints}/${waterInfo.waterCost} 💧)`}
+              </button>
+            )}
             {garden.plants.length > 0 && <button type="button" onClick={() => setShowPlants(!showPlants)} className="inline-flex items-center gap-1.5 rounded-xl bg-surface-container-low px-3 py-2 text-xs font-semibold hover:bg-primary-fixed">
               {showPlants ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}
               {showPlants ? "Ẩn cây" : "Hiện cây"}
             </button>}
             {memories.length > 0 && <button type="button" onClick={() => {
               const memory = memories[Math.floor(Math.random() * memories.length)];
-              dialogRef.current?.close();
+              if (!inline) dialogRef.current?.close();
               router.push(`/memories/${memory.id}`);
             }} className="inline-flex items-center gap-1.5 rounded-xl bg-surface-container-low px-3 py-2 text-xs font-semibold hover:bg-primary-fixed">
               <Shuffle aria-hidden="true" className="size-4" /> Ký ức ngẫu nhiên
@@ -127,6 +175,21 @@ export function GardenLandscape({ garden, memories, currentUserId, onClose, onOp
           </div>
         </footer>
       </div>
+  );
+
+  if (inline) return content;
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      onClose={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) event.currentTarget.close();
+      }}
+      className="fixed inset-0 m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-6xl overflow-hidden rounded-[26px] bg-surface p-0 text-on-surface shadow-2xl backdrop:bg-inverse-surface/60 sm:max-h-[calc(100dvh-2.5rem)] sm:w-[calc(100%-2.5rem)]"
+    >
+      {content}
     </dialog>
   );
 }

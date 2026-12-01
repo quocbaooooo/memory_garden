@@ -27,6 +27,8 @@ export async function openSpotifyDiscussion(_: string, form: FormData): Promise<
 
 type CommentState = { error: string; revision: number };
 
+const VALID_MOODS = new Set(["VUI", "NHO", "BINH_YEN", "TU_HAO", "BUON_NHE"]);
+
 export async function postDiscussionComment(topicId: string, state: CommentState, form: FormData): Promise<CommentState> {
   const session = await auth();
   const userId = session?.user?.id;
@@ -35,9 +37,44 @@ export async function postDiscussionComment(topicId: string, state: CommentState
   const input = form.get("content");
   const content = typeof input === "string" ? input.trim() : "";
   if (!content || content.length > 1000) {
-    return { ...state, error: "Bình luận cần có từ 1 đến 1.000 ký tự." };
+    return { ...state, error: "Nội dung cần có từ 1 đến 1.000 ký tự." };
   }
   if (!validTopicId(topicId)) return { ...state, error: "Không tìm thấy chủ đề này." };
+
+  const rawTitle = form.get("title");
+  const title = typeof rawTitle === "string" && rawTitle.trim() ? rawTitle.trim().slice(0, 140) : null;
+
+  const rawMood = form.get("mood");
+  const mood = typeof rawMood === "string" && VALID_MOODS.has(rawMood) ? rawMood : null;
+
+  const rawImages = form.get("imageUrls");
+  let imageUrls: string[] = [];
+  if (typeof rawImages === "string" && rawImages.trim()) {
+    try {
+      const parsed = JSON.parse(rawImages) as unknown;
+      if (Array.isArray(parsed)) {
+        imageUrls = parsed
+          .filter((u): u is string => typeof u === "string" && u.startsWith("https://"))
+          .slice(0, 4);
+      }
+    } catch {
+      imageUrls = [];
+    }
+  }
+
+  const rawSpotify = form.get("spotifyLink");
+  let spotifyId: string | null = null;
+  if (typeof rawSpotify === "string" && rawSpotify.trim()) {
+    try {
+      const track = await getSpotifyEmbed(rawSpotify.trim());
+      spotifyId = track.spotifyId;
+    } catch (error) {
+      return {
+        ...state,
+        error: error instanceof SpotifyEmbedError ? error.message : "Link nhạc Spotify không hợp lệ.",
+      };
+    }
+  }
 
   try {
     const topic = await findTopic(topicId);
@@ -55,11 +92,21 @@ export async function postDiscussionComment(topicId: string, state: CommentState
           externalUrl: topic.externalUrl,
         },
       }),
-      prisma.discussionComment.create({ data: { topicId, userId, content } }),
+      prisma.discussionComment.create({
+        data: {
+          topicId,
+          userId,
+          title,
+          content,
+          mood,
+          imageUrls,
+          spotifyId,
+        },
+      }),
     ]);
   } catch (error) {
     console.error("Could not save discussion comment", error);
-    return { ...state, error: "Bình luận chưa được lưu. Hãy thử lại sau." };
+    return { ...state, error: "Nội dung chưa được lưu. Hãy thử lại sau." };
   }
 
   revalidatePath("/discussions");

@@ -106,7 +106,7 @@ export function GardenSoundtrack({ storageKey, tracks }: { storageKey: string; t
         setOpen(false);
         settingsButton.current?.focus();
       }}
-      className={"space-y-2 rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-3 " + (youtube ? "" : "absolute right-0 top-full z-10 mt-2 w-[min(21rem,calc(100vw-5.5rem))] shadow-lg")}>
+      className="absolute right-0 top-full z-20 mt-2 w-[min(21rem,calc(100vw-5.5rem))] space-y-2 rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-3 shadow-lg">
       {options.length > 0 && (
         <select disabled={loading} aria-label="Chọn nhạc cho khu vườn" value={track ? trackKey(track) : ""}
           onChange={(event) => selectTrack(options.find((song) => trackKey(song) === event.target.value) ?? null)}
@@ -154,18 +154,18 @@ export function GardenSoundtrack({ storageKey, tracks }: { storageKey: string; t
           className={"inline-flex min-h-8 shrink-0 items-center justify-center gap-1.5 rounded-full font-semibold hover:bg-primary-fixed aria-expanded:bg-primary-fixed " + (track ? "size-8" : "px-2.5")}>
           {track ? <Settings2 aria-hidden="true" className="size-4" /> : <><Music2 aria-hidden="true" className="size-4" /> Nhạc vườn</>}
         </button>
-        {open && !youtube && settings}
+        {open && settings}
       </div>
 
       {track && soundEnabled && (
-        <div data-spotify-player={youtube ? undefined : true}
-          className={"col-span-full grid min-w-0 items-start gap-2 " + (youtube && open ? "sm:grid-cols-2" : "")}>
-          <div className={"w-full " + (youtube ? "max-w-sm" : "max-w-md sm:ms-auto")}>
-            {youtube
-              ? <GardenYouTubePlayer key={track.id} id={track.id} />
-              : <GardenSpotifyPlayer key={track.id} id={track.id} title={track.title} />}
-          </div>
-          {open && youtube && settings}
+        <div
+          aria-hidden="true"
+          data-spotify-player={youtube ? undefined : true}
+          className="pointer-events-none fixed -left-[9999px] top-0 size-[320px] overflow-hidden opacity-0"
+        >
+          {youtube
+            ? <GardenYouTubePlayer key={track.id} id={track.id} />
+            : <GardenSpotifyPlayer key={track.id} id={track.id} title={track.title} />}
         </div>
       )}
     </>

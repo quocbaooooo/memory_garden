@@ -88,34 +88,16 @@ export function GardenSpotifyPlayer({ id, title }: { id: string; title: string }
 }
 
 export function GardenYouTubePlayer({ id }: { id: string }) {
-  const container = useRef<HTMLDivElement>(null);
-  const [playWhenVisible, setPlayWhenVisible] = useState(false);
-
-  useEffect(() => {
-    const host = container.current;
-    if (!host) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.intersectionRatio > 0.5) {
-        setPlayWhenVisible(true);
-        observer.disconnect();
-      }
-    }, { threshold: 0.51 });
-    observer.observe(host);
-    return () => observer.disconnect();
-  }, []);
-
   return (
-    <div ref={container} className="relative aspect-video min-h-[200px] overflow-hidden rounded-xl bg-inverse-surface">
-      {playWhenVisible && (
-        <iframe
-          title="Nhạc vườn trên YouTube"
-          src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1`}
-          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-          referrerPolicy="strict-origin-when-cross-origin"
-          allowFullScreen
-          className="absolute inset-0 size-full border-0"
-        />
-      )}
+    <div className="relative aspect-video min-h-[200px] overflow-hidden rounded-xl bg-inverse-surface">
+      <iframe
+        title="Nhạc vườn trên YouTube"
+        src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1`}
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+        referrerPolicy="strict-origin-when-cross-origin"
+        allowFullScreen
+        className="absolute inset-0 size-full border-0"
+      />
     </div>
   );
 }

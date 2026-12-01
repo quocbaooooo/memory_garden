@@ -35,6 +35,8 @@ model User {
   displayName   String
   avatarUrl     String?
   provider      String         @default("email")
+  role          String         @default("USER")
+  isBanned      Boolean        @default(false)
   createdAt     DateTime       @default(now())
   gardens       Garden[]
   memories      Memory[]
@@ -42,18 +44,26 @@ model User {
   discussionComments DiscussionComment[]
   reactions     Reaction[]
   gardenMembers GardenMember[]
+  waterLogs     GardenWaterLog[]
 }
 
 model Garden {
-  id        String         @id @default(uuid())
-  userId    String
-  name      String         @default("Vườn của tôi")
-  theme     String         @default("default")
-  isPublic  Boolean        @default(false)
-  createdAt DateTime       @default(now())
-  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  plants    Plant[]
-  members   GardenMember[]
+  id             String           @id @default(uuid())
+  userId         String
+  name           String           @default("Vườn của tôi")
+  theme          String           @default("default")
+  isPublic       Boolean          @default(false)
+  waterPoints    Int              @default(10)
+  totalWaterings Int              @default(0)
+  streakDays     Int              @default(0)
+  lastWateredAt  DateTime?
+  collectedSeeds Json             @default("{}")
+  bonusBoxes     Int              @default(0)
+  createdAt      DateTime         @default(now())
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plants         Plant[]
+  members        GardenMember[]
+  waterLogs      GardenWaterLog[]
 
   @@index([userId])
 }
@@ -80,6 +90,7 @@ model Memory {
   location   String?
   mood       Mood           @default(VUI)
   privacy    Privacy        @default(PRIVATE)
+  isSample   Boolean        @default(false)
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt
   plant      Plant          @relation(fields: [plantId], references: [id], onDelete: Cascade)
@@ -166,6 +177,7 @@ model DiscussionTopic {
   subtitle    String?
   imageUrl    String?
   externalUrl String
+  isPinned    Boolean             @default(false)
   updatedAt   DateTime            @updatedAt
   comments    DiscussionComment[]
 
@@ -176,7 +188,11 @@ model DiscussionComment {
   id        String          @id @default(uuid())
   topicId   String
   userId    String
+  title     String?
   content   String          @db.Text
+  imageUrls Json            @default("[]")
+  spotifyId String?
+  mood      String?
   createdAt DateTime        @default(now())
   topic     DiscussionTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
   user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -195,4 +211,19 @@ model Reaction {
   user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([memoryId, userId, emoji])
+}
+
+model GardenWaterLog {
+  id        String   @id @default(uuid())
+  gardenId  String
+  userId    String
+  actionKey String
+  points    Int
+  note      String?
+  createdAt DateTime @default(now())
+  garden    Garden   @relation(fields: [gardenId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([gardenId, userId, actionKey])
+  @@index([gardenId, createdAt])
 }

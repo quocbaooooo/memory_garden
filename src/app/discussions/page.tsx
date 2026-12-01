@@ -6,9 +6,11 @@ import { unstable_cache } from "next/cache";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Film, Flame, MessageCircle, Music2, Search } from "lucide-react";
 import { OpenSpotifyDiscussion } from "@/components/DiscussionForms";
 import { DiscussionSpotifyPlayer } from "@/components/DiscussionSpotifyPlayer";
+import { RetryLatestFilms } from "@/components/RetryLatestFilms";
 import { TrackPreview, TrackPreviewProvider } from "@/components/TrackPreview";
 import { readSession } from "@/lib/auth";
-import { DISCUSSION_FEED_TAG, MUSIC_CHART_URL, latestFilms, searchDiscussionFilms, trendingSongs, type Topic } from "@/lib/discussions";
+import { DISCUSSION_FEED_TAG, MUSIC_CHART_URL, NETFLIX_TOP10_TV_URL, NETFLIX_TOP10_URL, latestFilms, searchDiscussionFilms, trendingSongs, type Topic } from "@/lib/discussions";
+import { NetflixTop10Section } from "@/components/NetflixTop10Section";
 import { searchItunesSongs } from "@/lib/itunes";
 import { prisma } from "@/lib/prisma";
 import { getSpotifyEmbed } from "@/lib/spotify-embed";
@@ -16,11 +18,11 @@ import { getSpotifyEmbed } from "@/lib/spotify-embed";
 const feedCache = { tags: [DISCUSSION_FEED_TAG], revalidate: 60 };
 
 const readRecent = unstable_cache(async () => prisma.discussionTopic.findMany({
-  where: { comments: { some: {} } },
+  where: { OR: [{ isPinned: true }, { comments: { some: {} } }] },
   take: 8,
-  orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+  orderBy: [{ isPinned: "desc" }, { updatedAt: "desc" }, { id: "desc" }],
   select: {
-    id: true, title: true, subtitle: true, imageUrl: true, externalUrl: true, updatedAt: true,
+    id: true, title: true, subtitle: true, imageUrl: true, externalUrl: true, isPinned: true, updatedAt: true,
     _count: { select: { comments: true } },
     comments: {
       take: 1,
@@ -103,21 +105,6 @@ function TopicImage({ src, className }: { src: string; className: string }) {
   return <img src={src} alt="" loading="lazy" decoding="async" className={className} />;
 }
 
-function TopicCover({ topic }: { topic: Topic }) {
-  return (
-    <Link href={`/discussions/${topic.id}`} className="group relative isolate flex min-h-28 items-end overflow-hidden rounded-xl bg-[#2f472f] p-3 text-white sm:p-4">
-      <TopicArtwork topic={topic} className="absolute inset-0 -z-20 size-full object-cover transition-transform duration-300 motion-safe:group-hover:scale-105" />
-      <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-black/90 via-black/55 to-black/20" />
-      <span className="min-w-0 flex-1">
-        <span className="block text-xs font-medium text-white">{topic.id.startsWith("film-") ? "Phim" : "Bài hát"}</span>
-        <span className="block break-words font-semibold leading-snug">{topic.title}</span>
-        {topic.subtitle && <span className="mt-0.5 block text-xs text-white/90">{topic.subtitle}</span>}
-      </span>
-      <ArrowUpRight aria-hidden="true" className="mb-0.5 ml-2 size-4 shrink-0" />
-    </Link>
-  );
-}
-
 function TopicGrid({ topics, ranked = false }: { topics: MediaTopic[]; ranked?: boolean }) {
   return (
     <ul className={`grid gap-2.5 ${ranked ? "" : "sm:grid-cols-2"}`}>
@@ -173,6 +160,11 @@ function RecentConversations({ recent }: { recent: (RecentTopics[number] & Media
                 <div className="grid min-w-0 flex-1 items-center gap-x-4 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                   <div className="min-w-0 space-y-0.5">
                     <Link href={`/discussions/${topic.id}`} className="group flex w-fit max-w-full items-center gap-x-2 text-sm font-semibold hover:text-primary">
+                      {topic.isPinned && (
+                        <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                          📌 Đã ghim
+                        </span>
+                      )}
                       <span className="shrink-0 text-xs font-medium text-on-surface-variant">{topic.id.startsWith("film-") ? "Phim" : "Bài hát"}</span>
                       <span className="min-w-0 truncate group-hover:underline">{topic.title}</span>
                       <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
@@ -243,8 +235,11 @@ async function HotTopicGroup({ kind, activity, suggestions }: {
 
   return (
     <section className="min-w-0">
-      <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold"><Icon aria-hidden="true" className="size-4 text-secondary" />{isFilm ? "Phim" : "Nhạc"}</h3>
-      <ul className="grid items-start gap-2.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+      <h3 className="mb-2.5 flex items-center gap-2 text-sm font-semibold text-on-surface">
+        <Icon aria-hidden="true" className="size-4 text-secondary" />
+        {isFilm ? "Phim" : "Nhạc"}
+      </h3>
+      <ul className="grid gap-3">
         {ranked.map((topic) => <HotTopicCard key={topic.id} topic={topic} label={`${topic.activity} bình luận trong 7 ngày`} />)}
         {ranked.length < 2 && (
           <Suspense fallback={ranked.length ? null : <li className="text-sm text-on-surface-variant">Đang tải gợi ý…</li>}>
@@ -264,11 +259,47 @@ async function HotTopicSuggestions({ ranked, suggestions, label }: { ranked: Top
 }
 
 function HotTopicCard({ topic, label }: { topic: Topic; label: string }) {
+  const isFilm = topic.id.startsWith("film-");
   return (
-    <li className="min-w-0 rounded-2xl bg-surface-container-lowest p-2.5 shadow-sm">
-      <TopicCover topic={topic} />
-      <p className="px-1 py-2 text-xs font-medium text-on-surface-variant">{label}</p>
-      <TopicPlayback topic={topic} />
+    <li className="min-w-0 rounded-2xl border border-outline-variant/15 bg-surface-container-lowest p-3 shadow-xs transition hover:shadow-sm">
+      <div className="flex items-start gap-3">
+        <Link
+          href={`/discussions/${topic.id}`}
+          aria-label={topic.title}
+          className={`shrink-0 overflow-hidden rounded-xl bg-primary-fixed/50 ${
+            isFilm ? "h-24 w-16" : "size-20"
+          }`}
+        >
+          <TopicArtwork topic={topic} className="size-full object-cover transition-transform duration-300 hover:scale-105" />
+        </Link>
+
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <span className="rounded-full bg-surface-container-low px-2 py-0.5 text-[11px] font-semibold text-on-surface-variant">
+                {isFilm ? "Phim" : "Bài hát"}
+              </span>
+              <span className="truncate text-[11px] font-medium text-primary">{label}</span>
+            </div>
+
+            <Link
+              href={`/discussions/${topic.id}`}
+              className="group mt-1.5 flex items-center gap-1 text-sm font-semibold text-on-surface hover:text-primary"
+            >
+              <span className="truncate group-hover:underline">{topic.title}</span>
+              <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
+            </Link>
+
+            {topic.subtitle && (
+              <p className="mt-0.5 truncate text-xs text-on-surface-variant" title={topic.subtitle}>
+                {topic.subtitle}
+              </p>
+            )}
+          </div>
+
+          <TopicPlayback topic={topic} />
+        </div>
+      </div>
     </li>
   );
 }
@@ -289,12 +320,12 @@ function DiscussionHeader() {
 
 const queryLimit = 120;
 const searchSources = {
-  music: { label: "bài hát", service: "iTunes", search: searchItunesSongs },
-  film: { label: "phim", service: "Nguồn C", search: searchDiscussionFilms },
+  music: { label: "bài hát", search: searchItunesSongs, errorMessage: "Chưa tải được kết quả từ iTunes. Hãy thử lại sau." },
+  film: { label: "phim", search: searchDiscussionFilms, errorMessage: "Chưa tải được kết quả tìm phim. Hãy thử lại sau." },
 };
 type SearchMode = keyof typeof searchSources;
 
-const filmHeading = "Phim mới cập nhật";
+const filmHeading = "Top 10 phim Netflix hiện tại";
 const songHeading = "Nhạc được nghe nhiều tại Việt Nam";
 
 function SectionLoading({ label }: { label: string }) {
@@ -306,16 +337,30 @@ async function RecentDiscussionSection({ recent }: { recent: ReturnType<typeof r
   return <RecentConversations recent={topics} />;
 }
 
-async function FilmSection({ films }: { films: Promise<Topic[] | null> }) {
-  const items = await films;
+async function FilmSection({
+  movies,
+  shows,
+}: {
+  movies: Promise<Topic[] | null>;
+  shows: Promise<Topic[] | null>;
+}) {
+  const [movieItems, showItems] = await Promise.all([movies, shows]);
+  if (movieItems === null && showItems === null) {
+    return (
+      <section className="min-w-0 rounded-3xl bg-surface-container-low p-4 sm:p-5">
+        <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold"><Film aria-hidden="true" className="size-5 text-secondary" /> {filmHeading}</h2>
+        <RetryLatestFilms />
+      </section>
+    );
+  }
   return (
-    <section className="min-w-0 rounded-3xl bg-surface-container-low p-4 sm:p-5">
-      <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold"><Film aria-hidden="true" className="size-5 text-secondary" /> {filmHeading}</h2>
-      {items?.length ? <TopicGrid topics={items} ranked /> : (
-        <p className="text-sm text-on-surface-variant">Chưa tải được phim mới từ Nguồn C.</p>
-      )}
-      <p className="mt-3 text-xs text-on-surface-variant">Dữ liệu phim từ <a href="https://phim.nguonc.com/api-document#api-movie" className="font-semibold text-primary hover:underline">Nguồn C</a></p>
-    </section>
+    <NetflixTop10Section
+      heading={filmHeading}
+      movies={movieItems ?? []}
+      shows={showItems ?? []}
+      moviesUrl={NETFLIX_TOP10_URL}
+      showsUrl={NETFLIX_TOP10_TV_URL}
+    />
   );
 }
 
@@ -345,7 +390,7 @@ async function DiscussionSearchResults({ term, mode }: { term: string; mode: Sea
   }
   const source = searchSources[mode];
   const matches = await source.search(term).catch(() => null);
-  if (matches === null) return <p role="status" className="text-sm text-error">Chưa tải được kết quả từ {source.service}. Hãy thử lại sau.</p>;
+  if (matches === null) return <p role="status" className="text-sm text-error">{source.errorMessage}</p>;
   if (!matches.length) return <p role="status" className="text-sm text-on-surface-variant">Không tìm thấy {source.label} phù hợp.</p>;
   return (
     <>
@@ -401,7 +446,14 @@ export default async function DiscussionsPage({
   const mode = type === "film" ? "film" : "music";
   const legacyTerm = mode === "music" && typeof music === "string" ? music : "";
   const term = (typeof q === "string" ? q : legacyTerm).trim();
-  const films = latestFilms().catch(() => null);
+  const films = latestFilms("movies").catch((error) => {
+    console.error("Could not load latest Netflix movies", error);
+    return null;
+  });
+  const shows = latestFilms("shows").catch((error) => {
+    console.error("Could not load latest Netflix shows", error);
+    return null;
+  });
   const songs = trendingSongs().catch(() => null);
   const recent = recentDiscussions();
   const activity = weeklyTopics();
@@ -416,8 +468,8 @@ export default async function DiscussionsPage({
         </Suspense>
 
         <div id="dang-thinh-hanh" className="grid scroll-mt-20 items-start gap-5 lg:grid-cols-2">
-          <Suspense fallback={<SectionLoading label="Đang tải phim mới…" />}>
-            <FilmSection films={films} />
+          <Suspense fallback={<SectionLoading label="Đang tải Top 10 Netflix…" />}>
+            <FilmSection movies={films} shows={shows} />
           </Suspense>
           <Suspense fallback={<SectionLoading label="Đang tải bảng xếp hạng nhạc…" />}>
             <MusicChart songs={songs} />

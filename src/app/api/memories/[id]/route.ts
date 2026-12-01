@@ -91,7 +91,8 @@ export async function PATCH(
       );
     }
 
-    if (existing.userId !== userId) {
+    const isAdmin = session.user.role === "ADMIN";
+    if (existing.userId !== userId && !isAdmin) {
       return NextResponse.json(
         { error: "Chỉ chủ sở hữu mới có thể chỉnh sửa ký ức này." },
         { status: 403 }
@@ -105,25 +106,91 @@ export async function PATCH(
       location?: string | null;
       mood?: Mood;
       privacy?: Privacy;
+      plantId?: string;
+      isSample?: boolean;
+      media?: Array<{ fileUrl?: string; fileType?: string }>;
     };
 
-    const updated = await prisma.memory.update({
-      where: { id },
-      data: {
-        title: body.title !== undefined ? body.title.trim() : undefined,
-        story: body.story !== undefined ? body.story.trim() : undefined,
-        memoryDate: body.memoryDate ? new Date(body.memoryDate) : undefined,
-        location:
-          body.location !== undefined
-            ? body.location?.trim() || null
-            : undefined,
-        mood:
-          body.mood && VALID_MOODS.includes(body.mood) ? body.mood : undefined,
-        privacy:
-          body.privacy && VALID_PRIVACIES.includes(body.privacy)
-            ? body.privacy
-            : undefined,
-      },
+    if (body.media !== undefined && body.media.length > 10) {
+      return NextResponse.json(
+        { error: "Mỗi ký ức chỉ được lưu tối đa 10 ảnh/video." },
+        { status: 400 }
+      );
+    }
+
+    if (body.title !== undefined && !body.title.trim()) {
+      return NextResponse.json(
+        { error: "Tiêu đề ký ức không được để trống." },
+        { status: 400 }
+      );
+    }
+
+    if (body.story !== undefined && !body.story.trim()) {
+      return NextResponse.json(
+        { error: "Nội dung câu chuyện không được để trống." },
+        { status: 400 }
+      );
+    }
+
+    let nextPlantId: string | undefined;
+    if (body.plantId) {
+      const plant = await prisma.plant.findFirst({
+        where: {
+          id: body.plantId,
+          garden: { OR: [{ userId }, { members: { some: { userId } } }] },
+        },
+        select: { id: true },
+      });
+      if (!plant) {
+        return NextResponse.json(
+          { error: "Không tìm thấy cây trồng hợp lệ." },
+          { status: 400 }
+        );
+      }
+      nextPlantId = plant.id;
+    }
+
+    const normalizedMedia = body.media !== undefined
+      ? body.media
+          .filter((item) => typeof item.fileUrl === "string" && item.fileUrl.trim().length > 0)
+          .map((item, idx) => ({
+            fileUrl: item.fileUrl!.trim(),
+            fileType: item.fileType === "video" ? "video" : "image",
+            sortOrder: idx,
+          }))
+      : undefined;
+
+    const updated = await prisma.$transaction(async (tx) => {
+      if (normalizedMedia !== undefined) {
+        await tx.memoryMedia.deleteMany({ where: { memoryId: id } });
+      }
+
+      return tx.memory.update({
+        where: { id },
+        data: {
+          title: body.title !== undefined ? body.title.trim() : undefined,
+          story: body.story !== undefined ? body.story.trim() : undefined,
+          memoryDate: body.memoryDate ? new Date(body.memoryDate) : undefined,
+          location:
+            body.location !== undefined
+              ? body.location?.trim() || null
+              : undefined,
+          plantId: nextPlantId,
+          mood:
+            body.mood && VALID_MOODS.includes(body.mood) ? body.mood : undefined,
+          privacy:
+            body.privacy && VALID_PRIVACIES.includes(body.privacy)
+              ? body.privacy
+              : undefined,
+          ...(isAdmin && typeof body.isSample === "boolean"
+            ? { isSample: body.isSample }
+            : {}),
+          ...(normalizedMedia !== undefined && normalizedMedia.length > 0
+            ? { media: { create: normalizedMedia } }
+            : {}),
+        },
+        include: { media: { orderBy: { sortOrder: "asc" } } },
+      });
     });
 
     return NextResponse.json({ memory: updated });
@@ -160,7 +227,7 @@ export async function DELETE(
       );
     }
 
-    if (existing.userId !== userId) {
+    if (existing.userId !== userId && session.user.role !== "ADMIN") {
       return NextResponse.json(
         { error: "Chỉ chủ sở hữu mới có thể xóa ký ức này." },
         { status: 403 }
