@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Mood, PlantType, Privacy } from "@prisma/client";
-import { Film, Lock, MapPin, MessageCircle, Music2, Sparkles } from "lucide-react";
+import { Film, Hourglass, Lock, MapPin, MessageCircle, Music2, Sparkles } from "lucide-react";
+import { formatCapsuleCountdown, formatUnlockDate, isMemoryLocked } from "@/lib/time-capsule";
 import { MOOD_META, PLANT_META, PRIVACY_META, formatViDate } from "./labels";
 
 export interface MemoryCardItem {
@@ -8,6 +9,7 @@ export interface MemoryCardItem {
   title: string;
   story: string;
   memoryDate: string | Date;
+  unlockAt?: string | Date | null;
   location?: string | null;
   mood: Mood;
   privacy: Privacy;
@@ -23,7 +25,7 @@ export interface MemoryCardItem {
   };
   media?: Array<{ id: string; fileUrl: string; fileType: string }>;
   songs?: Array<{ id: string; title: string; artist: string }>;
-  films?: Array<{ id: string; title: string; year?: number | null }>;
+  films?: Array<{ id: string; tmdbId?: string; title: string; posterUrl?: string | null; year?: number | null }>;
   _count?: { comments: number; reactions: number };
 }
 
@@ -38,11 +40,12 @@ export function MemoryCard({ memory, wide = false, imageSizes }: { memory: Memor
   const moodInfo = MOOD_META[memory.mood];
   const privacyInfo = PRIVACY_META[memory.privacy];
   const plantInfo = memory.plant ? PLANT_META[memory.plant.type] : null;
-  const coverMedia = memory.media?.[0];
+  const locked = isMemoryLocked(memory.unlockAt);
+  const coverMedia = locked ? undefined : memory.media?.[0];
   const coverUrl = coverMedia?.fileUrl;
   const thumbnail = coverUrl && imageSizes ? cloudinaryCover(coverUrl, 480) : coverUrl;
-  const firstSong = memory.songs?.[0];
-  const firstFilm = memory.films?.[0];
+  const firstSong = locked ? undefined : memory.songs?.[0];
+  const firstFilm = locked ? undefined : memory.films?.[0];
 
   return (
     <Link
@@ -59,7 +62,20 @@ export function MemoryCard({ memory, wide = false, imageSizes }: { memory: Memor
               playsInline
               preload="metadata"
             />
-          ) : (
+          ) : locked && memory.unlockAt ? (
+          <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#fbf4e4] via-[#f6eedb] to-[#e9f1e2] p-6 text-center">
+            <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+              <Hourglass className="w-3 h-3" /> {formatCapsuleCountdown(memory.unlockAt)}
+            </span>
+            <span className="text-4xl mb-1.5">🌱</span>
+            <p className="font-display text-sm font-semibold text-on-surface line-clamp-1">
+              Hộp Thời Gian đang ủ mầm
+            </p>
+            <p className="text-[11px] text-on-surface-variant mt-0.5">
+              Mở khóa {formatUnlockDate(memory.unlockAt)}
+            </p>
+          </div>
+        ) : (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={thumbnail}
@@ -71,6 +87,19 @@ export function MemoryCard({ memory, wide = false, imageSizes }: { memory: Memor
               className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
             />
           )
+        ) : locked && memory.unlockAt ? (
+          <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#fbf4e4] via-[#f6eedb] to-[#e9f1e2] p-6 text-center">
+            <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+              <Hourglass className="w-3 h-3" /> {formatCapsuleCountdown(memory.unlockAt)}
+            </span>
+            <span className="text-4xl mb-1.5">🌱</span>
+            <p className="font-display text-sm font-semibold text-on-surface line-clamp-1">
+              Hộp Thời Gian đang ủ mầm
+            </p>
+            <p className="text-[11px] text-on-surface-variant mt-0.5">
+              Mở khóa {formatUnlockDate(memory.unlockAt)}
+            </p>
+          </div>
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-surface-container-low via-secondary-container/30 to-primary-fixed/30 p-6 text-center">
             <span className="text-4xl mb-2">{plantInfo?.emoji ?? "🌱"}</span>
@@ -115,7 +144,9 @@ export function MemoryCard({ memory, wide = false, imageSizes }: { memory: Memor
             {memory.title}
           </h3>
           <p className={`text-sm text-on-surface-variant mt-1 leading-relaxed ${wide ? "line-clamp-4" : "line-clamp-2"}`}>
-            {memory.story}
+            {locked && memory.unlockAt
+              ? `Hạt giống đang được niêm phong đến ${formatUnlockDate(memory.unlockAt)}. Hãy quay lại đúng ngày hẹn nhé!`
+              : memory.story}
           </p>
         </div>
 

@@ -3,6 +3,7 @@ import type { Mood, Privacy } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { buildMemoryVisibilityWhere } from "@/lib/privacy";
+import { isMemoryLocked } from "@/lib/time-capsule";
 
 const VALID_MOODS: Mood[] = ["VUI", "NHO", "BINH_YEN", "TU_HAO", "BUON_NHE"];
 const VALID_PRIVACIES: Privacy[] = ["PRIVATE", "FRIENDS", "PUBLIC"];
@@ -55,6 +56,21 @@ export async function GET(
         { error: "Không tìm thấy ký ức hoặc bạn không có quyền xem." },
         { status: 404 }
       );
+    }
+
+    if (isMemoryLocked(memory.unlockAt)) {
+      return NextResponse.json({
+        memory: {
+          ...memory,
+          story: "",
+          media: [],
+          songs: [],
+          films: [],
+          people: [],
+          comments: [],
+          locked: true,
+        },
+      });
     }
 
     return NextResponse.json({ memory });

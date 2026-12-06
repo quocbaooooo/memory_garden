@@ -408,6 +408,13 @@ export function GardenCarePanel({
                   >
                     Khám phá
                   </Link>
+                ) : task.id === "discuss" ? (
+                  <Link
+                    href="/discussions"
+                    className="shrink-0 rounded-xl bg-surface-container px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary-fixed"
+                  >
+                    Thảo luận
+                  </Link>
                 ) : (
                   <span className="shrink-0 text-xs text-on-surface-variant">Chưa mở</span>
                 )}

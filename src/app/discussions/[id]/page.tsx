@@ -65,6 +65,25 @@ export default async function DiscussionPage({
   const isNetflixFilm = id.startsWith("film-netflix-");
   const isSpotify = id.startsWith("spotify-");
 
+  const saveQuery = new URLSearchParams();
+  if (topic) {
+    if (isFilm) {
+      saveQuery.set("title", `Kỷ niệm xem ${topic.title}`);
+      saveQuery.set("filmId", id);
+      saveQuery.set("filmTitle", topic.title);
+      if (topic.imageUrl) saveQuery.set("filmPoster", topic.imageUrl);
+    } else {
+      saveQuery.set("title", `Giai điệu ${topic.title}`);
+      if (isSpotify) {
+        saveQuery.set("spotifyId", id.slice("spotify-".length));
+        saveQuery.set("songTitle", topic.title);
+        if (topic.subtitle) saveQuery.set("songArtist", topic.subtitle);
+        if (topic.imageUrl) saveQuery.set("songCover", topic.imageUrl);
+      }
+    }
+  }
+  const saveToGardenHref = `/memories/new?${saveQuery.toString()}`;
+
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 md:py-10">
       <Link href="/discussions" className="text-sm font-semibold text-primary hover:underline">← Thảo luận phim &amp; nhạc</Link>
@@ -83,9 +102,17 @@ export default async function DiscussionPage({
               <p className="text-xs font-semibold text-primary">{isFilm ? "Phim" : "Bài hát"}</p>
               <h1 className="mt-1 font-display text-2xl font-semibold sm:text-3xl">{topic.title}</h1>
               {topic.subtitle && <p className="mt-1 text-sm text-on-surface-variant">{topic.subtitle}</p>}
-              <a href={topic.externalUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
-                Mở trên {isNguonCFilm ? "Nguồn C" : isNetflixFilm ? "Netflix Tudum" : isFilm ? "TMDB" : isSpotify ? "Spotify" : "Apple Music"} <ArrowUpRight aria-hidden="true" className="size-4" />
-              </a>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <a href={topic.externalUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
+                  Mở trên {isNguonCFilm ? "Nguồn C" : isNetflixFilm ? "Netflix Tudum" : isFilm ? "TMDB" : isSpotify ? "Spotify" : "Apple Music"} <ArrowUpRight aria-hidden="true" className="size-4" />
+                </a>
+                <Link
+                  href={saveToGardenHref}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-1.5 text-xs font-semibold text-on-primary shadow-2xs transition hover:bg-primary-container"
+                >
+                  🌱 Lưu vào vườn của tôi
+                </Link>
+              </div>
             </div>
           </header>
           {isSpotify && (

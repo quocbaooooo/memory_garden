@@ -128,6 +128,7 @@ export async function POST(req: Request) {
       title?: string;
       story?: string;
       memoryDate?: string;
+      unlockAt?: string | null;
       location?: string;
       mood?: Mood;
       privacy?: Privacy;
@@ -211,6 +212,18 @@ export async function POST(req: Request) {
 
     const usage = await getUserFreeTierUsage(userId);
 
+    let unlockAt: Date | null = null;
+    if (body.unlockAt) {
+      const parsedUnlock = new Date(body.unlockAt);
+      if (Number.isNaN(parsedUnlock.getTime()) || parsedUnlock.getTime() <= Date.now()) {
+        return NextResponse.json(
+          { error: "Ngày mở khóa Hộp Thời Gian phải nằm trong tương lai." },
+          { status: 400 }
+        );
+      }
+      unlockAt = parsedUnlock;
+    }
+
     const memory = await prisma.memory.create({
       data: {
         plantId,
@@ -218,6 +231,7 @@ export async function POST(req: Request) {
         title,
         story,
         memoryDate,
+        unlockAt,
         location: body.location?.trim() || null,
         mood,
         privacy,

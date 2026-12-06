@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { Mood, PlantType, Privacy } from "@prisma/client";
 import {
   Film,
+  Hourglass,
   ImagePlus,
   Loader2,
   MapPin,
@@ -46,11 +47,23 @@ interface FilmResult {
   originalTitle?: string;
 }
 
-export function CreateMemoryForm({ plants }: { plants: PlantOption[] }) {
+interface CreateMemoryPrefill {
+  title?: string;
+  film?: FilmResult;
+  song?: SpotifyTrackResult;
+}
+
+export function CreateMemoryForm({
+  plants,
+  initialPrefill,
+}: {
+  plants: PlantOption[];
+  initialPrefill?: CreateMemoryPrefill;
+}) {
   const router = useRouter();
 
   const [plantId, setPlantId] = useState(plants[0]?.id ?? "");
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(initialPrefill?.title ?? "");
   const [story, setStory] = useState("");
   const [memoryDate, setMemoryDate] = useState(
     new Date().toISOString().slice(0, 10)
@@ -58,6 +71,11 @@ export function CreateMemoryForm({ plants }: { plants: PlantOption[] }) {
   const [location, setLocation] = useState("");
   const [mood, setMood] = useState<Mood>("VUI");
   const [privacy, setPrivacy] = useState<Privacy>("PRIVATE");
+  const [sealCapsule, setSealCapsule] = useState(false);
+  const [unlockDate, setUnlockDate] = useState(() => {
+    const nextMonth = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    return nextMonth.toISOString().slice(0, 10);
+  });
   const [peopleInput, setPeopleInput] = useState("");
 
   // Media upload state
@@ -70,14 +88,18 @@ export function CreateMemoryForm({ plants }: { plants: PlantOption[] }) {
   const [spotifyLink, setSpotifyLink] = useState("");
   const [spotifyMode, setSpotifyMode] = useState<"link" | "search">("link");
   const [spotifyResults, setSpotifyResults] = useState<SpotifyTrackResult[]>([]);
-  const [selectedSongs, setSelectedSongs] = useState<SpotifyTrackResult[]>([]);
+  const [selectedSongs, setSelectedSongs] = useState<SpotifyTrackResult[]>(
+    initialPrefill?.song ? [initialPrefill.song] : []
+  );
   const [spotifyLoading, setSpotifyLoading] = useState(false);
   const [spotifyError, setSpotifyError] = useState("");
 
   // Film search state
   const [filmQuery, setFilmQuery] = useState("");
   const [filmResults, setFilmResults] = useState<FilmResult[]>([]);
-  const [selectedFilms, setSelectedFilms] = useState<FilmResult[]>([]);
+  const [selectedFilms, setSelectedFilms] = useState<FilmResult[]>(
+    initialPrefill?.film ? [initialPrefill.film] : []
+  );
   const [filmLoading, setFilmLoading] = useState(false);
   const [filmError, setFilmError] = useState("");
   const [filmList, setFilmList] = useState<{ query: string; page: number; totalPages: number } | null>(null);
@@ -277,6 +299,9 @@ export function CreateMemoryForm({ plants }: { plants: PlantOption[] }) {
           location,
           mood,
           privacy,
+          unlockAt: sealCapsule && unlockDate
+            ? new Date(`${unlockDate}T00:00:00+07:00`).toISOString()
+            : null,
           media: media.map((m, idx) => ({ ...m, sortOrder: idx })),
           songs: selectedSongs,
           films: selectedFilms,
@@ -892,6 +917,76 @@ export function CreateMemoryForm({ plants }: { plants: PlantOption[] }) {
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* 5. Time Capsule */}
+          <div className="bg-gradient-to-br from-[#fbf6ea] to-[#f2f7ec] rounded-3xl p-6 shadow-sm border border-amber-200/70 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="grid size-9 place-items-center rounded-xl bg-amber-100 text-amber-800">
+                  <Hourglass className="w-4 h-4" />
+                </span>
+                <div>
+                  <p className="text-xs font-semibold text-on-surface">
+                    5. Hộp Thời Gian (Time Capsule)
+                  </p>
+                  <p className="text-[11px] text-on-surface-variant">
+                    Niêm phong ký ức đến một ngày hẹn trong tương lai mới nở hoa.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={sealCapsule}
+                onClick={() => setSealCapsule(!sealCapsule)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  sealCapsule
+                    ? "bg-amber-600 text-white shadow-xs"
+                    : "bg-white text-on-surface-variant border border-outline-variant/40"
+                }`}
+              >
+                {sealCapsule ? "Đang bật niêm phong" : "Niêm phong đến ngày..."}
+              </button>
+            </div>
+
+            {sealCapsule && (
+              <div className="grid gap-3 pt-1 sm:grid-cols-2">
+                <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface-variant">
+                  Chọn ngày mở khóa
+                  <input
+                    type="date"
+                    required
+                    min={new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)}
+                    value={unlockDate}
+                    onChange={(e) => setUnlockDate(e.target.value)}
+                    className="rounded-xl border border-amber-300/70 bg-white px-3.5 py-2 text-sm font-normal text-on-surface focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                </label>
+                <div className="flex flex-col justify-end gap-1.5">
+                  <span className="text-xs font-semibold text-on-surface-variant">Chọn nhanh</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { label: "1 tháng", days: 30 },
+                      { label: "6 tháng", days: 180 },
+                      { label: "1 năm", days: 365 },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => {
+                          const target = new Date(Date.now() + preset.days * 24 * 60 * 60 * 1000);
+                          setUnlockDate(target.toISOString().slice(0, 10));
+                        }}
+                        className="rounded-xl bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 border border-amber-200 hover:bg-amber-100"
+                      >
+                        +{preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

@@ -7,13 +7,17 @@ import {
   Ban,
   Check,
   ExternalLink,
+  Eye,
+  EyeOff,
   MessageSquare,
   Pencil,
   Pin,
   PinOff,
+  Plus,
   Shield,
   ShieldCheck,
   Sparkles,
+  Sprout,
   Trash2,
   Users,
 } from "lucide-react";
@@ -61,15 +65,29 @@ export interface AdminCommentItem {
   targetHref: string;
 }
 
+export interface AdminSpeciesItem {
+  id: string;
+  code: string;
+  label: string;
+  emoji: string;
+  accentClass: string;
+  description: string;
+  isActive: boolean;
+  sortOrder: number;
+  plantsCount: number;
+  isCore: boolean;
+}
+
 interface AdminDashboardProps {
   currentUserId: string;
   initialUsers: AdminUserItem[];
   initialTopics: AdminTopicItem[];
   initialMemories: AdminMemoryItem[];
   initialComments: AdminCommentItem[];
+  initialSpecies: AdminSpeciesItem[];
 }
 
-type TabId = "comments" | "topics" | "samples" | "users";
+type TabId = "comments" | "topics" | "samples" | "species" | "users";
 
 export function AdminDashboard({
   currentUserId,
@@ -77,15 +95,26 @@ export function AdminDashboard({
   initialTopics,
   initialMemories,
   initialComments,
+  initialSpecies,
 }: AdminDashboardProps) {
   const [tab, setTab] = useState<TabId>("comments");
   const [users, setUsers] = useState(initialUsers);
   const [topics, setTopics] = useState(initialTopics);
   const [memories, setMemories] = useState(initialMemories);
   const [comments, setComments] = useState(initialComments);
+  const [speciesList, setSpeciesList] = useState(initialSpecies);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  const [newSpeciesLabel, setNewSpeciesLabel] = useState("");
+  const [newSpeciesCode, setNewSpeciesCode] = useState("");
+  const [newSpeciesEmoji, setNewSpeciesEmoji] = useState("🌷");
+  const [newSpeciesDesc, setNewSpeciesDesc] = useState("");
+  const [editingSpeciesId, setEditingSpeciesId] = useState<string | null>(null);
+  const [editSpeciesLabel, setEditSpeciesLabel] = useState("");
+  const [editSpeciesEmoji, setEditSpeciesEmoji] = useState("");
+  const [editSpeciesDesc, setEditSpeciesDesc] = useState("");
 
   const [editingMemoryId, setEditingMemoryId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
@@ -249,10 +278,85 @@ export function AdminDashboard({
     }
   }
 
+  async function createSpecies(e: React.FormEvent) {
+    e.preventDefault();
+    setBusyId("create-species");
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch("/api/admin/plant-species", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          label: newSpeciesLabel,
+          code: newSpeciesCode || undefined,
+          emoji: newSpeciesEmoji,
+          description: newSpeciesDesc,
+        }),
+      });
+      const data = (await res.json()) as { species?: AdminSpeciesItem[]; error?: string };
+      if (!res.ok || !data.species) {
+        setError(data.error ?? "Không thể thêm giống cây mới.");
+        return;
+      }
+      setSpeciesList(data.species);
+      setNewSpeciesLabel("");
+      setNewSpeciesCode("");
+      setNewSpeciesEmoji("🌷");
+      setNewSpeciesDesc("");
+      setNotice("Đã thêm giống cây mới.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function updateSpecies(id: string, patch: { label?: string; emoji?: string; description?: string; isActive?: boolean }) {
+    setBusyId(id);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch(`/api/admin/plant-species/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      const data = (await res.json()) as { species?: AdminSpeciesItem[]; error?: string };
+      if (!res.ok || !data.species) {
+        setError(data.error ?? "Không thể cập nhật giống cây.");
+        return;
+      }
+      setSpeciesList(data.species);
+      setEditingSpeciesId(null);
+      setNotice("Đã cập nhật giống cây.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function deleteSpecies(item: AdminSpeciesItem) {
+    if (!confirm(`Xóa giống cây "${item.label}"?`)) return;
+    setBusyId(item.id);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch(`/api/admin/plant-species/${item.id}`, { method: "DELETE" });
+      const data = (await res.json()) as { species?: AdminSpeciesItem[]; error?: string };
+      if (!res.ok || !data.species) {
+        setError(data.error ?? "Không thể xóa giống cây.");
+        return;
+      }
+      setSpeciesList(data.species);
+      setNotice(`Đã xóa giống cây "${item.label}".`);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   const tabs: Array<{ id: TabId; label: string; count: number; icon: typeof MessageSquare }> = [
     { id: "comments", label: "Bình luận", count: comments.length, icon: MessageSquare },
     { id: "topics", label: "Ghim chủ đề", count: topics.length, icon: Pin },
     { id: "samples", label: "Bài mẫu & Ký ức", count: memories.length, icon: Sparkles },
+    { id: "species", label: "Giống cây", count: speciesList.length, icon: Sprout },
     { id: "users", label: "Người dùng", count: users.length, icon: Users },
   ];
 
@@ -534,7 +638,191 @@ export function AdminDashboard({
         </section>
       )}
 
-      {/* 4. User Administration */}
+      {/* 4. Plant Species Management */}
+      {tab === "species" && (
+        <section className="space-y-5">
+          <form
+            onSubmit={createSpecies}
+            className="grid gap-3 rounded-2xl border border-primary/20 bg-surface-container-lowest p-4 shadow-2xs sm:grid-cols-12"
+          >
+            <div className="sm:col-span-12">
+              <h3 className="font-display text-lg font-semibold text-on-surface">
+                Thêm giống cây mới
+              </h3>
+            </div>
+            <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface-variant sm:col-span-4">
+              Tên giống cây
+              <input
+                type="text"
+                required
+                placeholder="Ví dụ: Hoa Tulip"
+                value={newSpeciesLabel}
+                onChange={(e) => setNewSpeciesLabel(e.target.value)}
+                className="rounded-xl border border-outline-variant/40 bg-surface px-3 py-2 text-sm font-normal text-on-surface"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface-variant sm:col-span-3">
+              Mã giống (tùy chọn)
+              <input
+                type="text"
+                placeholder="HOA_TULIP"
+                value={newSpeciesCode}
+                onChange={(e) => setNewSpeciesCode(e.target.value)}
+                className="rounded-xl border border-outline-variant/40 bg-surface px-3 py-2 text-sm font-normal text-on-surface"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface-variant sm:col-span-2">
+              Emoji
+              <input
+                type="text"
+                required
+                value={newSpeciesEmoji}
+                onChange={(e) => setNewSpeciesEmoji(e.target.value)}
+                className="rounded-xl border border-outline-variant/40 bg-surface px-3 py-2 text-center text-sm font-normal text-on-surface"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface-variant sm:col-span-3">
+              Ý nghĩa / mô tả
+              <input
+                type="text"
+                required
+                placeholder="Ngọt ngào, khởi đầu mới..."
+                value={newSpeciesDesc}
+                onChange={(e) => setNewSpeciesDesc(e.target.value)}
+                className="rounded-xl border border-outline-variant/40 bg-surface px-3 py-2 text-sm font-normal text-on-surface"
+              />
+            </label>
+            <div className="flex justify-end sm:col-span-12">
+              <button
+                type="submit"
+                disabled={busyId === "create-species"}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-on-primary hover:bg-primary-container disabled:opacity-55"
+              >
+                <Plus className="size-3.5" /> Thêm giống cây
+              </button>
+            </div>
+          </form>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            {speciesList.map((item) => {
+              const isEditing = editingSpeciesId === item.id;
+              return (
+                <article
+                  key={item.id}
+                  className={`rounded-2xl border p-4 shadow-2xs ${
+                    item.isActive ? "border-outline-variant/20 bg-surface-container-lowest" : "border-stone-200 bg-stone-50 opacity-75"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <span className={`grid size-12 shrink-0 place-items-center rounded-2xl text-2xl ${item.accentClass}`}>
+                        {item.emoji}
+                      </span>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h4 className="font-display text-lg font-semibold text-on-surface">{item.label}</h4>
+                          <span className="rounded-full bg-surface-container px-2 py-0.5 font-mono text-[11px] text-on-surface-variant">
+                            {item.code}
+                          </span>
+                          <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${item.isActive ? "bg-emerald-100 text-emerald-800" : "bg-stone-200 text-stone-700"}`}>
+                            {item.isActive ? "Đang mở" : "Đang ẩn"}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-on-surface-variant">{item.description}</p>
+                        <p className="mt-1 text-xs font-medium text-primary">
+                          {item.plantsCount} cây đang trồng trong hệ thống
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isEditing) {
+                            setEditingSpeciesId(null);
+                          } else {
+                            setEditingSpeciesId(item.id);
+                            setEditSpeciesLabel(item.label);
+                            setEditSpeciesEmoji(item.emoji);
+                            setEditSpeciesDesc(item.description);
+                          }
+                        }}
+                        className="rounded-xl bg-primary-fixed/70 p-2 text-on-primary-fixed hover:bg-primary-fixed"
+                        aria-label="Chỉnh sửa giống cây"
+                      >
+                        <Pencil className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === item.id}
+                        onClick={() => void updateSpecies(item.id, { isActive: !item.isActive })}
+                        className="rounded-xl bg-surface-container p-2 text-on-surface hover:bg-surface-container-high disabled:opacity-55"
+                        aria-label={item.isActive ? "Ẩn giống cây" : "Hiện giống cây"}
+                      >
+                        {item.isActive ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                      </button>
+                      {!item.isCore && (
+                        <button
+                          type="button"
+                          disabled={busyId === item.id}
+                          onClick={() => void deleteSpecies(item)}
+                          className="rounded-xl bg-error-container/60 p-2 text-error hover:bg-error-container disabled:opacity-55"
+                          aria-label="Xóa giống cây"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {isEditing && (
+                    <div className="mt-3 grid gap-2.5 border-t border-outline-variant/25 pt-3 sm:grid-cols-6">
+                      <input
+                        type="text"
+                        value={editSpeciesLabel}
+                        onChange={(e) => setEditSpeciesLabel(e.target.value)}
+                        className="rounded-xl border border-outline-variant/40 bg-surface px-3 py-1.5 text-sm sm:col-span-3"
+                        placeholder="Tên giống"
+                      />
+                      <input
+                        type="text"
+                        value={editSpeciesEmoji}
+                        onChange={(e) => setEditSpeciesEmoji(e.target.value)}
+                        className="rounded-xl border border-outline-variant/40 bg-surface px-3 py-1.5 text-center text-sm sm:col-span-1"
+                        placeholder="Emoji"
+                      />
+                      <button
+                        type="button"
+                        disabled={busyId === item.id}
+                        onClick={() =>
+                          void updateSpecies(item.id, {
+                            label: editSpeciesLabel,
+                            emoji: editSpeciesEmoji,
+                            description: editSpeciesDesc,
+                          })
+                        }
+                        className="inline-flex items-center justify-center gap-1 rounded-xl bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary sm:col-span-2"
+                      >
+                        <Check className="size-3.5" /> Lưu
+                      </button>
+                      <input
+                        type="text"
+                        value={editSpeciesDesc}
+                        onChange={(e) => setEditSpeciesDesc(e.target.value)}
+                        className="rounded-xl border border-outline-variant/40 bg-surface px-3 py-1.5 text-sm sm:col-span-6"
+                        placeholder="Mô tả"
+                      />
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* 5. User Administration */}
       {tab === "users" && (
         <section className="space-y-3">
           {users.map((u) => {

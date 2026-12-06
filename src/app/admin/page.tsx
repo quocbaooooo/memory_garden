@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { auth, requireAdminSession } from "@/lib/auth";
+import { listPlantSpeciesWithCounts } from "@/lib/plant-species";
 import { prisma } from "@/lib/prisma";
 import { AdminDashboard, type AdminCommentItem } from "@/components/AdminDashboard";
 
@@ -15,7 +16,7 @@ export default async function AdminPage() {
     redirect("/garden");
   }
 
-  const [users, topics, memories, memoryComments, discussionComments] = await Promise.all([
+  const [users, topics, memories, memoryComments, discussionComments, plantSpecies] = await Promise.all([
     prisma.user.findMany({
       orderBy: { createdAt: "desc" },
       select: {
@@ -71,6 +72,7 @@ export default async function AdminPage() {
         topic: { select: { id: true, title: true } },
       },
     }),
+    listPlantSpeciesWithCounts(),
   ]);
 
   const combinedComments: AdminCommentItem[] = [
@@ -103,6 +105,7 @@ export default async function AdminPage() {
       initialTopics={topics.map((t) => ({ ...t, updatedAt: t.updatedAt.toISOString() }))}
       initialMemories={memories.map((m) => ({ ...m, createdAt: m.createdAt.toISOString() }))}
       initialComments={combinedComments}
+      initialSpecies={plantSpecies}
     />
   );
 }

@@ -80,6 +80,19 @@ model Plant {
   @@index([gardenId])
 }
 
+model PlantSpecies {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  label       String
+  emoji       String
+  accentClass String   @default("bg-secondary-container/60 text-on-secondary-container")
+  description String
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
 model Memory {
   id         String         @id @default(uuid())
   plantId    String
@@ -91,6 +104,7 @@ model Memory {
   mood       Mood           @default(VUI)
   privacy    Privacy        @default(PRIVATE)
   isSample   Boolean        @default(false)
+  unlockAt   DateTime?
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt
   plant      Plant          @relation(fields: [plantId], references: [id], onDelete: Cascade)

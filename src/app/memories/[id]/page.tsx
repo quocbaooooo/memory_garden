@@ -8,6 +8,8 @@ import { MOOD_META, PLANT_META, PRIVACY_META, formatViDate } from "@/components/
 import { MemoryMediaGallery } from "@/components/MemoryMediaGallery";
 import { MusicPlayer } from "@/components/MusicPlayer";
 import { MemoryDetailActions } from "@/components/MemoryDetailActions";
+import { TimeCapsuleLock } from "@/components/TimeCapsuleLock";
+import { formatUnlockDate, isMemoryLocked } from "@/lib/time-capsule";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +55,8 @@ export default async function MemoryDetailPage({
   const privacyInfo = PRIVACY_META[memory.privacy];
   const isOwner = Boolean(viewerId && viewerId === memory.userId);
   const canManage = isOwner || session?.user?.role === "ADMIN";
-  const availablePlants = canManage && viewerId
+  const locked = isMemoryLocked(memory.unlockAt);
+  const availablePlants = !locked && canManage && viewerId
     ? await prisma.plant.findMany({
         where: session?.user?.role === "ADMIN"
           ? undefined
@@ -96,14 +99,31 @@ export default async function MemoryDetailPage({
           </span>
         </div>
 
-        <span
-          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold ${moodInfo.badgeClass}`}
-        >
-          {moodInfo.emoji} {moodInfo.label}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {memory.unlockAt && !locked && (
+            <span className="rounded-full bg-amber-100 px-3.5 py-1.5 text-xs font-semibold text-amber-900">
+              🎉 Hộp Thời Gian đã nở hoa ({formatUnlockDate(memory.unlockAt)})
+            </span>
+          )}
+          <span
+            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold ${moodInfo.badgeClass}`}
+          >
+            {moodInfo.emoji} {moodInfo.label}
+          </span>
+        </div>
       </section>
 
-      {memory.media.length > 0 && <MemoryMediaGallery key={memory.id} media={memory.media} title={memory.title} />}
+      {locked && memory.unlockAt ? (
+        <TimeCapsuleLock
+          title={memory.title}
+          unlockAt={memory.unlockAt.toISOString()}
+          plantName={memory.plant.name}
+          plantEmoji={plantInfo.emoji}
+          authorName={memory.user.displayName}
+        />
+      ) : (
+        <>
+          {memory.media.length > 0 && <MemoryMediaGallery key={memory.id} media={memory.media} title={memory.title} />}
 
       {/* Story & Side Cards */}
       <div className={hasAttachments ? "grid grid-cols-1 items-start gap-6 lg:grid-cols-12" : undefined}>
@@ -272,6 +292,8 @@ export default async function MemoryDetailPage({
           )}
         </aside>}
       </div>
+        </>
+      )}
     </div>
   );
 }

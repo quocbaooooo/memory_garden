@@ -7,8 +7,21 @@ import { CreateMemoryForm } from "@/components/CreateMemoryForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function NewMemoryPage() {
-  const session = await auth();
+export default async function NewMemoryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    title?: string;
+    filmId?: string;
+    filmTitle?: string;
+    filmPoster?: string;
+    spotifyId?: string;
+    songTitle?: string;
+    songArtist?: string;
+    songCover?: string;
+  }>;
+}) {
+  const [session, query] = await Promise.all([auth(), searchParams]);
   const userId = session?.user?.id;
   if (!userId) {
     redirect("/login");
@@ -39,6 +52,30 @@ export default async function NewMemoryPage() {
     }))
   );
 
+  const initialPrefill = {
+    title: typeof query.title === "string" ? query.title : undefined,
+    film:
+      typeof query.filmId === "string" && typeof query.filmTitle === "string"
+        ? {
+            filmId: query.filmId,
+            title: query.filmTitle,
+            posterUrl: typeof query.filmPoster === "string" && query.filmPoster ? query.filmPoster : null,
+            year: null,
+          }
+        : undefined,
+    song:
+      typeof query.spotifyId === "string" &&
+      /^[A-Za-z0-9]{22}$/.test(query.spotifyId) &&
+      typeof query.songTitle === "string"
+        ? {
+            spotifyId: query.spotifyId,
+            title: query.songTitle,
+            artist: typeof query.songArtist === "string" ? query.songArtist : "",
+            coverUrl: typeof query.songCover === "string" && query.songCover ? query.songCover : null,
+          }
+        : undefined,
+  };
+
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-8">
       <div>
@@ -64,7 +101,7 @@ export default async function NewMemoryPage() {
         </p>
       </div>
 
-      <CreateMemoryForm plants={plants} />
+      <CreateMemoryForm plants={plants} initialPrefill={initialPrefill} />
     </div>
   );
 }

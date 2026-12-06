@@ -4,7 +4,7 @@ export const WATER_COST = 10;
 export const STREAK_BONUS_INTERVAL = 3;
 export const STREAK_BONUS_POINTS = 10;
 
-export type DailyTaskId = "checkin" | "memory" | "interact" | "share";
+export type DailyTaskId = "checkin" | "memory" | "interact" | "discuss" | "share";
 export type SeedQuestId = "water3" | "open1" | "song1";
 export type SeedRarity = "Thường" | "Hiếm" | "Siêu hiếm";
 
@@ -143,7 +143,7 @@ export async function getGardenCareState(
     userId && (garden.userId === userId || (Array.isArray(garden.members) && garden.members.length > 0))
   );
 
-  const [todayLogs, recentLogs, memoriesToday, commentsToday, reactionsToday, songsToday] = await Promise.all([
+  const [todayLogs, recentLogs, memoriesToday, commentsToday, reactionsToday, discussionsToday, songsToday] = await Promise.all([
     userId
       ? prisma.gardenWaterLog.findMany({
           where: {
@@ -177,6 +177,11 @@ export async function getGardenCareState(
     userId
       ? prisma.reaction.count({
           where: { userId },
+        })
+      : Promise.resolve(0),
+    userId
+      ? prisma.discussionComment.count({
+          where: { userId, createdAt: { gte: start, lt: end } },
         })
       : Promise.resolve(0),
     userId
@@ -229,6 +234,14 @@ export async function getGardenCareState(
       points: 10,
       claimed: claimedKeys.has(`interact:${todayKey}`),
       eligible: canCare && (commentsToday > 0 || reactionsToday > 0),
+    },
+    {
+      id: "discuss",
+      title: "Thảo luận phim & nhạc",
+      description: "Chia sẻ ít nhất 1 cảm nhận ở mục Thảo luận hôm nay.",
+      points: 10,
+      claimed: claimedKeys.has(`discuss:${todayKey}`),
+      eligible: canCare && discussionsToday > 0,
     },
     {
       id: "share",

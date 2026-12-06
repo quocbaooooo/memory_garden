@@ -20,6 +20,7 @@ const TASK_CONFIG: Record<DailyTaskId, { points: number; label: string }> = {
   checkin: { points: 10, label: "Điểm danh ghé vườn" },
   memory: { points: 15, label: "Gieo ký ức mới hôm nay" },
   interact: { points: 10, label: "Tương tác & kết nối" },
+  discuss: { points: 10, label: "Thảo luận phim & nhạc" },
   share: { points: 5, label: "Chia sẻ khu vườn" },
 };
 
@@ -104,6 +105,19 @@ export async function POST(
         if (comments === 0 && reactions === 0) {
           return NextResponse.json(
             { error: "Hãy thả cảm xúc hoặc bình luận vào một ký ức trước khi nhận thưởng." },
+            { status: 400 }
+          );
+        }
+      }
+
+      if (taskId === "discuss") {
+        const { start, end } = getVnDayRange();
+        const discussions = await prisma.discussionComment.count({
+          where: { userId, createdAt: { gte: start, lt: end } },
+        });
+        if (discussions === 0) {
+          return NextResponse.json(
+            { error: "Hãy chia sẻ ít nhất 1 cảm nhận ở mục Thảo luận phim & nhạc hôm nay." },
             { status: 400 }
           );
         }
