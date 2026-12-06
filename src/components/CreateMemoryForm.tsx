@@ -51,6 +51,7 @@ interface CreateMemoryPrefill {
   title?: string;
   film?: FilmResult;
   song?: SpotifyTrackResult;
+  youtubeUrl?: string;
 }
 
 export function CreateMemoryForm({
@@ -64,7 +65,11 @@ export function CreateMemoryForm({
 
   const [plantId, setPlantId] = useState(plants[0]?.id ?? "");
   const [title, setTitle] = useState(initialPrefill?.title ?? "");
-  const [story, setStory] = useState("");
+  const [story, setStory] = useState(
+    initialPrefill?.youtubeUrl
+      ? `Link YouTube kỷ niệm: ${initialPrefill.youtubeUrl}\n\n`
+      : ""
+  );
   const [memoryDate, setMemoryDate] = useState(
     new Date().toISOString().slice(0, 10)
   );

@@ -42,15 +42,17 @@ const SIDEBAR_LINKS = [
 
 function BrandLink({ onClick }: { onClick?: () => void }) {
   return (
-    <Link href="/" onClick={onClick} className="flex min-w-0 items-center">
+    <Link href="/" onClick={onClick} className="flex min-w-0 items-center gap-2.5">
       <Image
-        src="/memory-garden-logo.webp"
+        src="/logo.png"
         alt="Memory Garden"
-        width={768}
-        height={150}
-        sizes="192px"
-        className="h-auto w-44 max-w-full object-contain xl:w-48"
+        width={40}
+        height={40}
+        className="size-9 rounded-xl object-cover shrink-0 shadow-2xs"
       />
+      <span className="font-display text-lg font-semibold tracking-tight text-on-surface truncate">
+        Memory Garden
+      </span>
     </Link>
   );
 }

@@ -19,6 +19,7 @@ export default async function NewMemoryPage({
     songTitle?: string;
     songArtist?: string;
     songCover?: string;
+    youtubeUrl?: string;
   }>;
 }) {
   const [session, query] = await Promise.all([auth(), searchParams]);
@@ -74,6 +75,7 @@ export default async function NewMemoryPage({
             coverUrl: typeof query.songCover === "string" && query.songCover ? query.songCover : null,
           }
         : undefined,
+    youtubeUrl: typeof query.youtubeUrl === "string" ? query.youtubeUrl : undefined,
   };
 
   return (

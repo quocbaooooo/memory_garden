@@ -41,7 +41,10 @@ model User {
   gardens       Garden[]
   memories      Memory[]
   comments      Comment[]
-  discussionComments DiscussionComment[]
+  discussionComments         DiscussionComment[]
+  discussionThreads          DiscussionThread[]
+  discussionThreadComments   DiscussionThreadComment[]
+  discussionThreadLikes      DiscussionThreadCommentLike[]
   reactions     Reaction[]
   gardenMembers GardenMember[]
   waterLogs     GardenWaterLog[]
@@ -64,6 +67,7 @@ model Garden {
   plants         Plant[]
   members        GardenMember[]
   waterLogs      GardenWaterLog[]
+  discussionThreads DiscussionThread[]
 
   @@index([userId])
 }
@@ -240,4 +244,67 @@ model GardenWaterLog {
 
   @@unique([gardenId, userId, actionKey])
   @@index([gardenId, createdAt])
+}
+
+enum DiscussionMediaType {
+  SONG
+  FILM
+  YOUTUBE
+}
+
+enum DiscussionVisibility {
+  SHARED_GARDEN
+  PUBLIC
+}
+
+model DiscussionThread {
+  id               String                   @id @default(uuid())
+  userId           String
+  gardenId         String?
+  mediaType        DiscussionMediaType
+  mediaRefId       String
+  mediaTitle       String
+  mediaSubtitle    String?
+  mediaImageUrl    String?
+  mediaExternalUrl String
+  mediaPreviewUrl  String?
+  title            String
+  story            String                   @db.Text
+  mood             String                   @default("VUI_VE")
+  visibility       DiscussionVisibility     @default(SHARED_GARDEN)
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+  user             User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  garden           Garden?                  @relation(fields: [gardenId], references: [id], onDelete: SetNull)
+  comments         DiscussionThreadComment[]
+
+  @@index([visibility, createdAt])
+  @@index([userId, createdAt])
+}
+
+model DiscussionThreadComment {
+  id        String                        @id @default(uuid())
+  threadId  String
+  userId    String
+  parentId  String?
+  content   String                        @db.Text
+  createdAt DateTime                      @default(now())
+  thread    DiscussionThread              @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user      User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent    DiscussionThreadComment?      @relation("ThreadCommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   DiscussionThreadComment[]     @relation("ThreadCommentReplies")
+  likes     DiscussionThreadCommentLike[]
+
+  @@index([threadId, createdAt])
+  @@index([parentId])
+}
+
+model DiscussionThreadCommentLike {
+  commentId String
+  userId    String
+  createdAt DateTime                @default(now())
+  comment   DiscussionThreadComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, userId])
 }

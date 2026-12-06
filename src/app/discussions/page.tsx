@@ -3,12 +3,15 @@ import Form from "next/form";
 import { redirect } from "next/navigation";
 import { cache, Suspense } from "react";
 import { unstable_cache } from "next/cache";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Film, Flame, MessageCircle, Music2, Search } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Film, Flame, MessageCircle, Music2, Search, Sparkles } from "lucide-react";
+import { CreateDiscussionTrigger } from "@/components/CreateDiscussionTrigger";
+import type { SelectedDiscussionMedia } from "@/components/CreateDiscussionWizard";
 import { OpenSpotifyDiscussion } from "@/components/DiscussionForms";
 import { DiscussionSpotifyPlayer } from "@/components/DiscussionSpotifyPlayer";
 import { RetryLatestFilms } from "@/components/RetryLatestFilms";
 import { TrackPreview, TrackPreviewProvider } from "@/components/TrackPreview";
 import { readSession } from "@/lib/auth";
+import { buildThreadVisibilityWhere, THREAD_MOODS, type ThreadMoodKey } from "@/lib/discussion-threads";
 import { DISCUSSION_FEED_TAG, MUSIC_CHART_URL, NETFLIX_TOP10_TV_URL, NETFLIX_TOP10_URL, latestFilms, searchDiscussionFilms, trendingSongs, type Topic } from "@/lib/discussions";
 import { NetflixTop10Section } from "@/components/NetflixTop10Section";
 import { searchItunesSongs } from "@/lib/itunes";
@@ -400,31 +403,42 @@ async function DiscussionSearchResults({ term, mode }: { term: string; mode: Sea
   );
 }
 
-function DiscussionSearch({ term, mode }: { term: string; mode: SearchMode }) {
+function DiscussionSearch({
+  term,
+  mode,
+  trigger,
+}: {
+  term: string;
+  mode: SearchMode;
+  trigger: React.ReactNode;
+}) {
   const searchKey = mode + ":" + term;
   return (
     <section id="itunes-search" aria-label="Tìm phim và bài hát" className="scroll-mt-20">
-      <Form action="/discussions" role="search" key={searchKey} className="flex gap-2">
-        <label htmlFor="discussion-search-type" className="sr-only">Loại nội dung</label>
-        <select id="discussion-search-type" name="type" defaultValue={mode} className="min-h-10 rounded-xl border border-outline-variant/50 bg-surface-container-lowest px-2.5 text-sm font-semibold text-on-surface">
-          <option value="music">Bài hát</option>
-          <option value="film">Phim</option>
-        </select>
-        <label htmlFor="discussion-query" className="sr-only">Tên phim, bài hát hoặc nghệ sĩ</label>
-        <input
-          id="discussion-query"
-          name="q"
-          type="search"
-          required
-          maxLength={queryLimit}
-          defaultValue={term.slice(0, queryLimit)}
-          placeholder="Tên phim, bài hát hoặc nghệ sĩ"
-          className="min-h-10 min-w-0 flex-1 rounded-xl border border-outline-variant/50 bg-surface-container-lowest px-3 text-sm"
-        />
-        <button type="submit" className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-semibold text-on-primary hover:bg-primary-container">
-          <Search aria-hidden="true" className="size-4" /> Tìm
-        </button>
-      </Form>
+      <div className="flex flex-wrap items-center gap-2">
+        <Form action="/discussions" role="search" key={searchKey} className="flex min-w-0 flex-1 gap-2">
+          <label htmlFor="discussion-search-type" className="sr-only">Loại nội dung</label>
+          <select id="discussion-search-type" name="type" defaultValue={mode} className="min-h-10 rounded-xl border border-outline-variant/50 bg-surface-container-lowest px-2.5 text-sm font-semibold text-on-surface">
+            <option value="music">Bài hát</option>
+            <option value="film">Phim</option>
+          </select>
+          <label htmlFor="discussion-query" className="sr-only">Tên phim, bài hát hoặc nghệ sĩ</label>
+          <input
+            id="discussion-query"
+            name="q"
+            type="search"
+            required
+            maxLength={queryLimit}
+            defaultValue={term.slice(0, queryLimit)}
+            placeholder="Tên phim, bài hát hoặc nghệ sĩ"
+            className="min-h-10 min-w-0 flex-1 rounded-xl border border-outline-variant/50 bg-surface-container-lowest px-3 text-sm"
+          />
+          <button type="submit" className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-semibold text-on-primary hover:bg-primary-container">
+            <Search aria-hidden="true" className="size-4" /> Tìm
+          </button>
+        </Form>
+        {trigger}
+      </div>
       {term && (
         <div className="mt-3">
           <Suspense key={searchKey} fallback={<SectionLoading label={`Đang tìm ${searchSources[mode].label}…`} />}>
@@ -457,11 +471,120 @@ export default async function DiscussionsPage({
   const songs = trendingSongs().catch(() => null);
   const recent = recentDiscussions();
   const activity = weeklyTopics();
+
+  const [hotSongList, hotFilmList, userThreads] = await Promise.all([
+    songs,
+    films,
+    prisma.discussionThread.findMany({
+      where: buildThreadVisibilityWhere(session.user.id),
+      orderBy: { createdAt: "desc" },
+      take: 6,
+      include: {
+        user: { select: { displayName: true } },
+        _count: { select: { comments: true } },
+      },
+    }).catch(() => []),
+  ]);
+
+  const hotSongsForWizard: SelectedDiscussionMedia[] = (hotSongList ?? [])
+    .slice(0, 4)
+    .map((s) => ({
+      mediaType: "SONG",
+      mediaRefId: s.id,
+      mediaTitle: s.title,
+      mediaSubtitle: s.subtitle,
+      mediaImageUrl: s.imageUrl,
+      mediaExternalUrl: s.externalUrl,
+      mediaPreviewUrl:
+        "previewUrl" in s && typeof s.previewUrl === "string" ? s.previewUrl : null,
+    }));
+
+  const hotFilmsForWizard: SelectedDiscussionMedia[] = (hotFilmList ?? [])
+    .slice(0, 4)
+    .map((f) => ({
+      mediaType: "FILM",
+      mediaRefId: f.id,
+      mediaTitle: f.title,
+      mediaSubtitle: f.subtitle,
+      mediaImageUrl: f.imageUrl,
+      mediaExternalUrl: f.externalUrl,
+      mediaPreviewUrl: null,
+    }));
+
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6 md:py-8 lg:px-8">
       <TrackPreviewProvider>
         <DiscussionHeader />
-        <DiscussionSearch term={term} mode={mode} />
+        <DiscussionSearch
+          term={term}
+          mode={mode}
+          trigger={
+            <CreateDiscussionTrigger
+              creatorName={session.user.name ?? "Bạn"}
+              hotSongs={hotSongsForWizard}
+              hotFilms={hotFilmsForWizard}
+            />
+          }
+        />
+
+        {userThreads.length > 0 && (
+          <section className="rounded-[20px] border border-[#5B8C5A]/20 bg-[#FDF6EC] p-4 sm:p-5">
+            <div className="mb-3 flex items-center gap-2">
+              <Sparkles className="size-5 text-[#5B8C5A]" />
+              <h2 className="font-display text-xl font-semibold text-[#2D2A26]">
+                Chủ đề cảm xúc vừa mở
+              </h2>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {userThreads.map((t) => {
+                const moodInfo =
+                  THREAD_MOODS[t.mood as ThreadMoodKey] ?? THREAD_MOODS.VUI_VE;
+                const count = t._count.comments;
+                return (
+                  <Link
+                    key={t.id}
+                    href={`/discussions/thread/${t.id}`}
+                    className="group rounded-[20px] bg-white p-4 shadow-[0_4px_16px_rgba(45,42,38,0.05)] hover:shadow-md transition-all flex flex-col justify-between gap-3"
+                  >
+                    <div className="flex items-start gap-3">
+                      {t.mediaImageUrl && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={t.mediaImageUrl}
+                          alt={t.mediaTitle}
+                          className="size-14 rounded-xl object-cover shrink-0"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <span
+                          className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold mb-1 ${moodInfo.badgeClass}`}
+                        >
+                          {moodInfo.emoji} {moodInfo.label}
+                        </span>
+                        <h3 className="font-display text-base font-semibold text-[#2D2A26] group-hover:text-[#5B8C5A] line-clamp-2">
+                          {t.title}
+                        </h3>
+                        <p className="text-xs text-[#7A736A] truncate mt-0.5">
+                          {t.mediaTitle}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-[#7A736A] pt-2 border-t border-[#7A736A]/10">
+                      <span className="truncate font-medium text-[#2D2A26]">
+                        {t.user.displayName}
+                      </span>
+                      <span className="shrink-0">
+                        {count === 0
+                          ? "0 bình luận — hãy là người đầu tiên chia sẻ"
+                          : `${count} bình luận`}
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        )}
         <HotDiscussions activity={activity} films={films} songs={songs} />
         <Suspense fallback={<SectionLoading label="Đang tải thảo luận gần đây…" />}>
           <RecentDiscussionSection recent={recent} />
